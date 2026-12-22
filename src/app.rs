@@ -24,6 +24,10 @@ pub fn App() -> impl IntoView {
             .into_iter()
             .collect(),
     );
+    let duration_filter: RwSignal<HashSet<usize>> =
+        RwSignal::new((0..DURATION_COLUMNS.len()).collect());
+    let player_filter: RwSignal<HashSet<u8>> =
+        RwSignal::new(PLAYER_COLUMNS.iter().map(|&(c, _)| c).collect());
 
     let show_add_modal = RwSignal::new(false);
     let toast_msg: RwSignal<Option<String>> = RwSignal::new(None);
@@ -39,9 +43,18 @@ pub fn App() -> impl IntoView {
             extra_guests: 0,
             max_playtime_mins: None,
             complexities: complexity_filter.get(),
+            player_counts: Some(player_filter.get()),
             best_only: false,
         };
-        library.with_value(|lib| match_games(lib, &q))
+        let dur_sel = duration_filter.get();
+        let mut results = library.with_value(|lib| match_games(lib, &q));
+        results.retain(|m| {
+            dur_sel.iter().any(|&idx| {
+                let (b_min, b_max, _) = DURATION_COLUMNS[idx];
+                m.game.playtime.matches_bucket(b_min, b_max)
+            })
+        });
+        results
     });
 
     let copy_share_link = move |_| {
@@ -290,37 +303,6 @@ pub fn App() -> impl IntoView {
                             </div>
                         </section>
 
-                        <section class="panel" aria-labelledby="heading-complexity">
-                            <h2 id="heading-complexity">"2. Complexity"</h2>
-                            <div class="control-group">
-                                <span class="control-label sr-only" id="label-complexity">"Complexity"</span>
-                                <div
-                                    class="pill-row"
-                                    role="group"
-                                    aria-labelledby="label-complexity"
-                                >
-                                    {[(Complexity::Light, "Light"), (Complexity::Medium, "Medium"), (Complexity::Heavy, "Heavy")].into_iter().map(|(val, label)| {
-                                        let is_active = move || complexity_filter.get().contains(&val);
-                                        view! {
-                                            <button
-                                                type="button"
-                                                aria-pressed=move || if is_active() { "true" } else { "false" }
-                                                attr:data-active=move || is_active().then_some("")
-                                                class=move || if is_active() { "pill active" } else { "pill" }
-                                                on:click=move |_| {
-                                                    complexity_filter.update(|set| {
-                                                        if !set.remove(&val) {
-                                                            set.insert(val);
-                                                        }
-                                                    });
-                                                }
-                                            >{label}</button>
-                                        }
-                                    }).collect_view()}
-                                </div>
-                            </div>
-                        </section>
-
                         <section class="results-section" aria-labelledby="heading-results">
                             <div class="results-header">
                                 <h2 id="heading-results" aria-live="polite" aria-atomic="true">
@@ -336,29 +318,12 @@ pub fn App() -> impl IntoView {
                                     </div>
                                 }
                             >
-                                <Show
-                                    when=move || !matched_games.get().is_empty()
-                                    fallback=|| view! {
-                                        <div class="empty-state" role="status">
-                                            "No games match these filters. Try adjusting complexity or adding another friend's collection!"
-                                        </div>
-                                    }
-                                >
-                                    <div class="card-grid">
-                                        <For
-                                            each=move || matched_games.get()
-                                            key=|m| {
-                                                let owners = m.available_owners
-                                                    .iter()
-                                                    .map(|o| o.name.as_str())
-                                                    .collect::<Vec<_>>()
-                                                    .join(",");
-                                                format!("{}-{}-{}", m.game.title, m.is_best_count, owners)
-                                            }
-                                            children=move |matched| view! { <MatchedGameCard matched=matched /> }
-                                        />
-                                    </div>
-                                </Show>
+                                <GamesTable
+                                    games=matched_games
+                                    player_filter=player_filter
+                                    duration_filter=duration_filter
+                                    complexity_filter=complexity_filter
+                                />
                             </Show>
                         </section>
             </main>
@@ -373,55 +338,248 @@ pub fn App() -> impl IntoView {
     }
 }
 
+const PLAYER_COLUMNS: &[(u8, &str)] = &[
+    (1, "1"),
+    (2, "2"),
+    (3, "3"),
+    (4, "4"),
+    (5, "5"),
+    (6, "6"),
+    (7, "7"),
+    (8, "8+"),
+];
+
+const DURATION_COLUMNS: &[(u16, Option<u16>, &str)] = &[
+    (10, Some(10), "10'"),
+    (20, Some(20), "20'"),
+    (30, Some(30), "30'"),
+    (40, Some(40), "40'"),
+    (50, Some(50), "50'"),
+    (60, Some(60), "60'"),
+    (70, Some(80), "70'-80'"),
+    (90, Some(120), "90'-120'"),
+    (120, None, "120'+"),
+];
+
+const COMPLEXITY_COLUMNS: &[(Complexity, &str)] = &[
+    (Complexity::Light, "Light"),
+    (Complexity::Medium, "Med"),
+    (Complexity::Heavy, "Heavy"),
+];
+
 #[component]
-fn MatchedGameCard(matched: MatchedGame) -> impl IntoView {
-    let g = matched.game;
-    let players_label = g.players_label();
-    let playtime = g.playtime_label();
-    let best_str = g
-        .players_best
-        .iter()
-        .map(|n| n.to_string())
-        .collect::<Vec<_>>()
-        .join(", ");
+fn GamesTable(
+    games: Memo<Vec<MatchedGame>>,
+    player_filter: RwSignal<HashSet<u8>>,
+    duration_filter: RwSignal<HashSet<usize>>,
+    complexity_filter: RwSignal<HashSet<Complexity>>,
+) -> impl IntoView {
+    let sorted_games = Memo::new(move |_| {
+        let mut list = games.get();
+        list.sort_by(|a, b| a.game.title.to_lowercase().cmp(&b.game.title.to_lowercase()));
+        list
+    });
 
     view! {
-        <article
-            class=if matched.is_best_count { "game-card best-match" } else { "game-card" }
-            attr:data-best=matched.is_best_count.then_some("")
-        >
-            <div class="card-top">
-                <h3>{g.title}</h3>
-                <span class="complexity-badge">{g.complexity.label()}</span>
-            </div>
+        <div class="table-wrap">
+            <table class="games-table">
+                <thead>
+                    <tr class="group-header-row">
+                        <th class="col-name group-spacer" scope="colgroup"></th>
+                        <th class="group-players" colspan="8" scope="colgroup">"Players"</th>
+                        <th class="group-duration" colspan="9" scope="colgroup">"Duration"</th>
+                        <th class="group-complexity" colspan="3" scope="colgroup">"Complexity"</th>
+                    </tr>
+                    <tr class="col-header-row">
+                        <th class="col-name" scope="col">"Name"</th>
+                        {PLAYER_COLUMNS.iter().map(|&(count, label)| {
+                            let is_active = move || player_filter.get().contains(&count);
+                            let cls = move || {
+                                let mut c = "col-check col-player col-filterable".to_string();
+                                if count == 1 { c.push_str(" group-start"); }
+                                if is_active() { c.push_str(" col-active-player"); }
+                                c
+                            };
+                            view! {
+                                <th scope="col" class=cls>
+                                    <button
+                                        type="button"
+                                        class="col-filter-btn"
+                                        aria-pressed=move || if is_active() { "true" } else { "false" }
+                                        title=format!("Toggle {label} player count")
+                                        on:click=move |_| {
+                                            player_filter.update(|set| {
+                                                if !set.remove(&count) {
+                                                    set.insert(count);
+                                                }
+                                            });
+                                        }
+                                    >
+                                        {label}
+                                    </button>
+                                </th>
+                            }
+                        }).collect_view()}
+                        {DURATION_COLUMNS.iter().enumerate().map(|(idx, &(_, _, label))| {
+                            let is_active = move || duration_filter.get().contains(&idx);
+                            let cls = move || {
+                                let mut c = "col-check col-duration col-filterable".to_string();
+                                if idx == 0 { c.push_str(" group-start"); }
+                                if is_active() { c.push_str(" col-active-duration"); }
+                                c
+                            };
+                            view! {
+                                <th scope="col" class=cls>
+                                    <button
+                                        type="button"
+                                        class="col-filter-btn"
+                                        aria-pressed=move || if is_active() { "true" } else { "false" }
+                                        title=format!("Toggle {label} duration")
+                                        on:click=move |_| {
+                                            duration_filter.update(|set| {
+                                                if !set.remove(&idx) {
+                                                    set.insert(idx);
+                                                }
+                                            });
+                                        }
+                                    >
+                                        {label}
+                                    </button>
+                                </th>
+                            }
+                        }).collect_view()}
+                        {COMPLEXITY_COLUMNS.iter().enumerate().map(|(idx, &(c_val, label))| {
+                            let is_active = move || complexity_filter.get().contains(&c_val);
+                            let cls = move || {
+                                let mut c = "col-check col-complexity col-filterable".to_string();
+                                if idx == 0 { c.push_str(" group-start"); }
+                                if is_active() { c.push_str(" col-active-complexity"); }
+                                c
+                            };
+                            view! {
+                                <th scope="col" class=cls>
+                                    <button
+                                        type="button"
+                                        class="col-filter-btn"
+                                        aria-pressed=move || if is_active() { "true" } else { "false" }
+                                        title=format!("Toggle {} complexity", c_val.label())
+                                        on:click=move |_| {
+                                            complexity_filter.update(|set| {
+                                                if !set.remove(&c_val) {
+                                                    set.insert(c_val);
+                                                }
+                                            });
+                                        }
+                                    >
+                                        {label}
+                                    </button>
+                                </th>
+                            }
+                        }).collect_view()}
+                    </tr>
+                </thead>
+                <tbody>
+                    <Show when=move || sorted_games.get().is_empty()>
+                        <tr class="table-empty-row">
+                            <td colspan="21" role="status">
+                                "No games match these filters. Try toggling a duration or complexity column above."
+                            </td>
+                        </tr>
+                    </Show>
+                    <For
+                        each=move || sorted_games.get()
+                        key=|m| {
+                            let owners = m.available_owners
+                                .iter()
+                                .map(|o| o.name.as_str())
+                                .collect::<Vec<_>>()
+                                .join(",");
+                            format!("{}-{}", m.game.title, owners)
+                        }
+                        children=move |matched| {
+                            let g = matched.game;
+                            let owners = matched.available_owners;
+                            let owners_tooltip = owners
+                                .iter()
+                                .map(|o| o.name.as_str())
+                                .collect::<Vec<_>>()
+                                .join(", ");
+                            let players = g.players.clone();
+                            let playtime = g.playtime;
+                            let complexity = g.complexity;
 
-            <div class="meta-row">
-                <span class="tabular">{players_label}</span>
-                <span aria-hidden="true">"•"</span>
-                <span class="tabular">{playtime}</span>
-                {(!best_str.is_empty()).then(|| view! {
-                    <span aria-hidden="true">"•"</span>
-                    <span class="tabular">{format!("Best @ {}", best_str)}</span>
-                })}
-            </div>
-
-            {matched.is_best_count.then(|| view! {
-                <div class="best-banner">
-                    <span aria-hidden="true">"★ "</span>
-                    "Sweet spot for tonight's player count"
-                </div>
-            })}
-
-            <div class="owners-list">
-                {matched.available_owners.into_iter().map(|owner| {
-                    view! {
-                        <span class="owner-pill" style=format!("--chip-color: {};", owner.color)>
-                            {owner.name}
-                        </span>
-                    }
-                }).collect_view()}
-            </div>
-        </article>
+                            view! {
+                                <tr>
+                                    <th scope="row" class="col-name">
+                                        <div class="name-cell">
+                                            <span class="game-title">{g.title}</span>
+                                            <span class="name-meta">
+                                                <span
+                                                    class="owner-dots"
+                                                    title=format!("Owned by {owners_tooltip}")
+                                                    aria-label=format!("Owned by {owners_tooltip}")
+                                                >
+                                                    {owners.into_iter().map(|owner| {
+                                                        view! {
+                                                            <span
+                                                                class="owner-dot"
+                                                                style=format!("background: {};", owner.color)
+                                                            ></span>
+                                                        }
+                                                    }).collect_view()}
+                                                </span>
+                                            </span>
+                                        </div>
+                                    </th>
+                                    {PLAYER_COLUMNS.iter().map(|&(count, _)| {
+                                        let supported = players.supports(count);
+                                        let mut cls = "col-check col-player".to_string();
+                                        if count == 1 { cls.push_str(" group-start"); }
+                                        if supported { cls.push_str(" checked-player"); }
+                                        view! {
+                                            <td
+                                                class=cls
+                                                aria-label=if supported { "Yes" } else { "No" }
+                                            >
+                                                {supported.then_some("✓")}
+                                            </td>
+                                        }
+                                    }).collect_view()}
+                                    {DURATION_COLUMNS.iter().enumerate().map(|(idx, &(b_min, b_max, _))| {
+                                        let supported = playtime.matches_bucket(b_min, b_max);
+                                        let mut cls = "col-check col-duration".to_string();
+                                        if idx == 0 { cls.push_str(" group-start"); }
+                                        if supported { cls.push_str(" checked-duration"); }
+                                        view! {
+                                            <td
+                                                class=cls
+                                                aria-label=if supported { "Yes" } else { "No" }
+                                            >
+                                                {supported.then_some("✓")}
+                                            </td>
+                                        }
+                                    }).collect_view()}
+                                    {COMPLEXITY_COLUMNS.iter().enumerate().map(|(idx, &(c, _))| {
+                                        let supported = complexity == c;
+                                        let mut cls = "col-check col-complexity".to_string();
+                                        if idx == 0 { cls.push_str(" group-start"); }
+                                        if supported { cls.push_str(" checked-complexity"); }
+                                        view! {
+                                            <td
+                                                class=cls
+                                                aria-label=if supported { "Yes" } else { "No" }
+                                            >
+                                                {supported.then_some("✓")}
+                                            </td>
+                                        }
+                                    }).collect_view()}
+                                </tr>
+                            }
+                        }
+                    />
+                </tbody>
+            </table>
+        </div>
     }
 }
 
@@ -437,8 +595,7 @@ fn AddGameModal(library: Library, on_close: Callback<()>) -> impl IntoView {
     let owner = RwSignal::new(default_owner);
     let players = RwSignal::new("2-4".to_string());
     let best_players = RwSignal::new("3, 4".to_string());
-    let min_playtime = RwSignal::new("30".to_string());
-    let max_playtime = RwSignal::new("60".to_string());
+    let playtime = RwSignal::new("30-60".to_string());
     let complexity = RwSignal::new("medium".to_string());
 
     let modal_ref = NodeRef::<html::Div>::new();
@@ -469,8 +626,7 @@ fn AddGameModal(library: Library, on_close: Callback<()>) -> impl IntoView {
     let generated_toml = Memo::new(move |_| {
         let t = title.get().trim().to_string();
         let p = players.get().trim().to_string();
-        let min_t = min_playtime.get().trim().parse::<u16>().unwrap_or(30);
-        let max_t = max_playtime.get().trim().parse::<u16>().unwrap_or(min_t);
+        let pt = playtime.get().trim().to_string();
         let best_list: Vec<String> = best_players
             .get()
             .split(',')
@@ -479,10 +635,11 @@ fn AddGameModal(library: Library, on_close: Callback<()>) -> impl IntoView {
             .collect();
 
         format!(
-            "[[games]]\ntitle = \"{}\"\nplayers = \"{}\"\nplayers_best = [{}]\nplaytime = [{min_t}, {max_t}]\ncomplexity = \"{}\"\nowners = [\"{}\"]\n",
+            "[[games]]\ntitle = \"{}\"\nplayers = \"{}\"\nplayers_best = [{}]\nplaytime = \"{}\"\ncomplexity = \"{}\"\nowners = [\"{}\"]\n",
             escape_toml(&t),
             escape_toml(&p),
             best_list.join(", "),
+            escape_toml(&pt),
             complexity.get(),
             escape_toml(&owner.get()),
         )
@@ -586,25 +743,14 @@ fn AddGameModal(library: Library, on_close: Callback<()>) -> impl IntoView {
                         />
                     </label>
 
-                    <label for="game-min-playtime">
-                        "Min Playtime (mins)"
+                    <label for="game-playtime">
+                        "Playtime (mins)"
                         <input
-                            id="game-min-playtime"
-                            type="number"
-                            min="5"
-                            prop:value=move || min_playtime.get()
-                            on:input=move |ev| min_playtime.set(event_target_value(&ev))
-                        />
-                    </label>
-
-                    <label for="game-max-playtime">
-                        "Max Playtime (mins)"
-                        <input
-                            id="game-max-playtime"
-                            type="number"
-                            min="5"
-                            prop:value=move || max_playtime.get()
-                            on:input=move |ev| max_playtime.set(event_target_value(&ev))
+                            id="game-playtime"
+                            type="text"
+                            placeholder="e.g. 30-40, 60, or 120+"
+                            prop:value=move || playtime.get()
+                            on:input=move |ev| playtime.set(event_target_value(&ev))
                         />
                     </label>
 

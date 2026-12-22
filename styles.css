@@ -111,7 +111,7 @@ main:focus {
 
 /* Layout */
 .container {
-  max-width: 960px;
+  max-width: 1320px;
   margin: 0 auto;
   padding: 1.5rem 1rem 4rem;
 }
@@ -485,6 +485,211 @@ h2 {
   font-variant-numeric: tabular-nums;
 }
 
+/* Games Overview Matrix Table */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.games-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.games-table th,
+.games-table td {
+  padding: 0.42rem 0.35rem;
+  border-bottom: 1px solid rgba(44, 61, 89, 0.55);
+  border-right: 1px solid rgba(44, 61, 89, 0.3);
+  text-align: center;
+  vertical-align: middle;
+}
+
+.games-table tbody tr:last-child th,
+.games-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.games-table th:last-child,
+.games-table td:last-child {
+  border-right: none;
+}
+
+.games-table .group-start {
+  border-left: 1.5px solid var(--border-strong);
+}
+
+.games-table thead .group-header-row th {
+  padding: 0.42rem 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.games-table .group-spacer {
+  background: var(--surface-2);
+}
+
+.games-table .group-players,
+.games-table .group-duration,
+.games-table .group-complexity {
+  background: var(--surface-2);
+  color: var(--text);
+  border-left: 1.5px solid var(--border-strong);
+}
+
+.games-table thead .col-header-row th {
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 0.45rem 0.3rem;
+  border-bottom: 1.5px solid var(--border-strong);
+  white-space: nowrap;
+}
+
+.games-table thead .col-header-row th.col-filterable {
+  padding: 0;
+}
+
+.col-filter-btn {
+  width: 100%;
+  height: 100%;
+  min-height: 30px;
+  padding: 0.45rem 0.3rem;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .games-table thead .col-filter-btn:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
+}
+
+.games-table thead .col-header-row th.col-active-player,
+.games-table thead .col-header-row th.col-active-duration,
+.games-table thead .col-header-row th.col-active-complexity {
+  color: var(--text);
+  background: var(--surface-hover);
+  box-shadow: inset 0 -2px 0 var(--text);
+}
+
+.games-table tbody tr.table-empty-row td {
+  padding: 1.75rem 1rem;
+  color: var(--muted);
+  font-weight: 500;
+  text-align: center;
+}
+
+.games-table tbody tr.table-empty-row:hover td {
+  background: transparent;
+}
+
+.games-table .col-name {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  min-width: 195px;
+  max-width: 240px;
+  padding: 0.42rem 0.75rem;
+  text-align: left;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface);
+  border-right: 1.5px solid var(--border-strong);
+}
+
+.games-table thead .col-name {
+  z-index: 3;
+  background: var(--surface-2);
+}
+
+.name-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.game-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.name-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+.owner-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.owner-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+.games-table .col-check {
+  width: 36px;
+  min-width: 34px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+.games-table .col-duration {
+  min-width: 48px;
+}
+
+.games-table .col-complexity {
+  min-width: 46px;
+}
+
+.games-table tbody td.checked-player,
+.games-table tbody td.checked-duration,
+.games-table tbody td.checked-complexity {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+
+.games-table tbody tr:hover td,
+.games-table tbody tr:hover th.col-name {
+  background: var(--surface-hover);
+}
+
+.games-table tbody tr:hover td.checked-player,
+.games-table tbody tr:hover td.checked-duration,
+.games-table tbody tr:hover td.checked-complexity {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* Cards (kept for reuse) */
 .card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));

@@ -208,13 +208,124 @@ impl<'de> Deserialize<'de> for PlayerCount {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Playtime {
+    pub min: u16,
+    pub max: Option<u16>,
+}
+
+impl Playtime {
+    pub fn parse(raw: &str) -> Result<Self, String> {
+        let s = raw.trim();
+        if s.is_empty() {
+            return Err("Playtime specification cannot be empty".into());
+        }
+        if let Some((start_s, end_s)) = s.split_once('-') {
+            let min = start_s
+                .trim()
+                .trim_end_matches('\'')
+                .parse::<u16>()
+                .map_err(|_| format!("Invalid playtime start in '{s}'"))?;
+            if min == 0 {
+                return Err(format!("Playtime must be >= 1 in '{s}'"));
+            }
+            let end_trimmed = end_s.trim().trim_end_matches('\'');
+            if end_trimmed.ends_with('+') {
+                Ok(Self { min, max: None })
+            } else {
+                let max = end_trimmed
+                    .parse::<u16>()
+                    .map_err(|_| format!("Invalid playtime end in '{s}'"))?;
+                if max < min {
+                    return Err(format!("Invalid playtime range '{s}': start > end"));
+                }
+                Ok(Self {
+                    min,
+                    max: Some(max),
+                })
+            }
+        } else if let Some(min_s) = s.strip_suffix('+') {
+            let min = min_s
+                .trim()
+                .trim_end_matches('\'')
+                .parse::<u16>()
+                .map_err(|_| format!("Invalid playtime '{s}'"))?;
+            if min == 0 {
+                return Err(format!("Playtime must be >= 1 in '{s}'"));
+            }
+            Ok(Self { min, max: None })
+        } else {
+            let min = s
+                .trim_end_matches('\'')
+                .parse::<u16>()
+                .map_err(|_| format!("Invalid playtime '{s}'"))?;
+            if min == 0 {
+                return Err(format!("Playtime must be >= 1 in '{s}'"));
+            }
+            Ok(Self {
+                min,
+                max: Some(min),
+            })
+        }
+    }
+
+    pub fn to_spec_string(&self) -> String {
+        match self.max {
+            None => format!("{}+", self.min),
+            Some(max) if max == self.min => format!("{}", self.min),
+            Some(max) => format!("{}-{}", self.min, max),
+        }
+    }
+
+    pub fn label(&self) -> String {
+        format!("{} min", self.to_spec_string())
+    }
+
+    pub fn fits_within(&self, max_mins: u16) -> bool {
+        self.max.is_some_and(|m| m <= max_mins)
+    }
+
+    pub fn matches_bucket(&self, bucket_min: u16, bucket_max: Option<u16>) -> bool {
+        match bucket_max {
+            None => self.max.is_none(),
+            Some(b_max) => match self.max {
+                None => self.min <= bucket_min,
+                Some(g_max) => self.min <= b_max && g_max >= bucket_min,
+            },
+        }
+    }
+
+    pub fn sort_key(&self) -> u16 {
+        self.max.unwrap_or(u16::MAX)
+    }
+}
+
+impl fmt::Display for Playtime {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.to_spec_string())
+    }
+}
+
+impl Serialize for Playtime {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.to_spec_string())
+    }
+}
+
+impl<'de> Deserialize<'de> for Playtime {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let s = String::deserialize(deserializer)?;
+        Playtime::parse(&s).map_err(de::Error::custom)
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Game {
     pub title: String,
     pub players: PlayerCount,
     #[serde(default)]
     pub players_best: Vec<u8>,
-    pub playtime: [u16; 2],
+    pub playtime: Playtime,
     pub complexity: Complexity,
     #[serde(default)]
     pub owners: Vec<String>,
@@ -226,11 +337,7 @@ impl Game {
     }
 
     pub fn playtime_label(&self) -> String {
-        if self.playtime[0] == self.playtime[1] {
-            format!("{} min", self.playtime[0])
-        } else {
-            format!("{}-{} min", self.playtime[0], self.playtime[1])
-        }
+        self.playtime.label()
     }
 }
 
@@ -263,10 +370,10 @@ impl Library {
             if g.players.is_empty() {
                 return Err(format!("Invalid player count for '{}'", g.title));
             }
-            if g.playtime[0] == 0 || g.playtime[0] > g.playtime[1] {
+            if g.playtime.min == 0 || g.playtime.max.is_some_and(|m| m < g.playtime.min) {
                 return Err(format!(
-                    "Invalid playtime range for '{}': {}-{}",
-                    g.title, g.playtime[0], g.playtime[1]
+                    "Invalid playtime range for '{}': {}",
+                    g.title, g.playtime
                 ));
             }
             if g.owners.is_empty() {

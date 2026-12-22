@@ -11,12 +11,12 @@ name = "Regina"
 color = "#d23030"
 
 [[friends]]
-name = "Dominic"
-color = "#f59e0b"
-
-[[friends]]
 name = "Jenny"
 color = "#10b981"
+
+[[friends]]
+name = "Dominic"
+color = "#f59e0b"
 
 [[friends]]
 name = "Michi"
@@ -25,300 +25,300 @@ color = "#db2fcd"
 [[games]]
 title = "Abalone"
 players = "2"
-playtime = [20, 30]
+playtime = "20-30"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Anno 1800"
 players = "2-4"
-playtime = [120, 120]
+playtime = "120+"
 complexity = "heavy"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Azul"
 players = "2-4"
-playtime = [30, 40]
+playtime = "30-40"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Backgammon"
 players = "2"
-playtime = [30, 30]
+playtime = "30"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Black Stories"
 players = "2+"
-playtime = [20, 120]
+playtime = "20+"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Bomb Busters"
 players = "2-5"
-playtime = [20, 40]
+playtime = "20-40"
 complexity = "medium"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Carcassonne"
 players = "2-6"
-playtime = [30, 40]
+playtime = "30-40"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Catan: Fürsten"
 players = "2"
-playtime = [70, 80]
+playtime = "70-80"
 complexity = "medium"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Catan: Siedler"
 players = "2-4"
-playtime = [60, 120]
+playtime = "60-120"
 complexity = "medium"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Catan: Sternenfahrer"
 players = "3-6"
-playtime = [120, 120]
+playtime = "120+"
 complexity = "medium"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Codenames"
 players = "2+"
-playtime = [10, 20]
+playtime = "10-20"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Die Crew"
 players = "2-5"
-playtime = [20, 20]
+playtime = "20"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "District Noir"
 players = "2"
-playtime = [10, 20]
+playtime = "10-20"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Dog"
 players = "2-6"
-playtime = [30, 50]
+playtime = "30-50"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Dominion"
 players = "2-4"
-playtime = [30, 30]
+playtime = "30"
 complexity = "medium"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Dorfromantik"
 players = "1-6"
-playtime = [30, 60]
+playtime = "30-60"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "e-Mission"
 players = "1-4"
-playtime = [120, 120]
+playtime = "120+"
 complexity = "heavy"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Echoes"
 players = "1-4"
-playtime = [40, 60]
+playtime = "40-60"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Everdell"
 players = "1-4"
-playtime = [40, 80]
+playtime = "40-80"
 complexity = "medium"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Frantic"
 players = "2+"
-playtime = [30, 30]
+playtime = "30"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Gloomhaven"
 players = "1-4"
-playtime = [60, 120]
+playtime = "60+"
 complexity = "heavy"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Harter Tobak"
 players = "4+"
-playtime = [30, 40]
+playtime = "30-40"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Kahuna"
 players = "2"
-playtime = [30, 30]
+playtime = "30"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Kartograph"
 players = "1+"
-playtime = [30, 40]
+playtime = "30-40"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Magical Athlete"
 players = "2-6"
-playtime = [30, 30]
+playtime = "30"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Memory"
 players = "2+"
-playtime = [20, 30]
+playtime = "20-30"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "MicroMacro: Crime City"
 players = "1-6"
-playtime = [10, 40]
+playtime = "10-40"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Mikado"
 players = "2-6"
-playtime = [10, 20]
+playtime = "10-20"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Mischwald"
 players = "2-5"
-playtime = [60, 60]
+playtime = "60"
 complexity = "medium"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Natives"
 players = "2-4"
-playtime = [30, 30]
+playtime = "30"
 complexity = "medium"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Neuland"
 players = "2-4"
-playtime = [40, 40]
+playtime = "40"
 complexity = "medium"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Nobody is Perfect"
 players = "3+"
-playtime = [60, 60]
+playtime = "60"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Nova Luna"
 players = "1-4"
-playtime = [20, 30]
+playtime = "20-30"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Odin"
 players = "2-6"
-playtime = [10, 20]
+playtime = "10-20"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Schach"
 players = "2, 4"
-playtime = [10, 60]
+playtime = "10-60"
 complexity = "heavy"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Targi"
 players = "2"
-playtime = [60, 60]
+playtime = "60"
 complexity = "medium"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Tribes"
 players = "2-4"
-playtime = [40, 50]
+playtime = "40-50"
 complexity = "medium"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Uno"
 players = "2+"
-playtime = [20, 20]
+playtime = "20"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Unter Spannung"
 players = "2-4"
-playtime = [10, 20]
+playtime = "10-20"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Viva"
 players = "2-6"
-playtime = [40, 60]
+playtime = "40-60"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Walls"
 players = "2"
-playtime = [30, 80]
+playtime = "30-80"
 complexity = "medium"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Wanderlust"
 players = "2-4"
-playtime = [40, 40]
+playtime = "40"
 complexity = "medium"
 owners = ["Jenny", "Dominic"]
 
 [[games]]
 title = "Wolfpack"
 players = "2-5"
-playtime = [20, 40]
+playtime = "20-40"
 complexity = "light"
 owners = ["Jenny", "Dominic"]
