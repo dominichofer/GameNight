@@ -25,7 +25,6 @@ fn default_group_name() -> String {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Friend {
-    pub id: String,
     pub name: String,
     #[serde(default)]
     pub github: String,
@@ -86,13 +85,13 @@ impl Library {
     }
 
     pub fn validate(&self) -> Result<(), String> {
-        let mut friend_ids = HashSet::new();
+        let mut friend_names = HashSet::new();
         for f in &self.friends {
-            if f.id.trim().is_empty() {
-                return Err("Friend id cannot be empty".into());
+            if f.name.trim().is_empty() {
+                return Err("Friend name cannot be empty".into());
             }
-            if !friend_ids.insert(f.id.as_str()) {
-                return Err(format!("Duplicate friend id: {}", f.id));
+            if !friend_names.insert(f.name.as_str()) {
+                return Err(format!("Duplicate friend name: {}", f.name));
             }
         }
 
@@ -114,7 +113,7 @@ impl Library {
                 return Err(format!("Game '{}' must have at least one copy", g.title));
             }
             for copy in &g.copies {
-                if !friend_ids.contains(copy.owner.as_str()) {
+                if !friend_names.contains(copy.owner.as_str()) {
                     return Err(format!(
                         "Game '{}' references unknown owner '{}'",
                         g.title, copy.owner
@@ -133,8 +132,8 @@ impl Library {
         Ok(())
     }
 
-    pub fn friend_by_id(&self, id: &str) -> Option<&Friend> {
-        self.friends.iter().find(|f| f.id == id)
+    pub fn friend_by_name(&self, name: &str) -> Option<&Friend> {
+        self.friends.iter().find(|f| f.name == name)
     }
 }
 

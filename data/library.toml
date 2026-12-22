@@ -1,30 +1,31 @@
 [settings]
 group_name = "Dice & Chill"
-repo = "dominichofer/BoardGames"
+repo = "dominichofer/GameNight"
 
 [[friends]]
-id = "alex"
-name = "Alex"
+name = "Geri"
 github = ""
 color = "#6366f1"
 
 [[friends]]
-id = "sam"
-name = "Sam"
+name = "Regina"
 github = ""
-color = "#ec4899"
+color = "#d23030"
 
 [[friends]]
-id = "jamie"
-name = "Jamie"
+name = "Dominic"
 github = ""
 color = "#10b981"
 
 [[friends]]
-id = "taylor"
-name = "Taylor"
+name = "Jenny"
 github = ""
 color = "#f59e0b"
+
+[[friends]]
+name = "Michi"
+github = ""
+color = "#db2fcd"
 
 [[games]]
 id = "cascadia"
@@ -36,7 +37,7 @@ playtime_mins = 45
 complexity = "light"
 
 [[games.copies]]
-owner = "alex"
+owner = "Geri"
 notes = ""
 
 [[games]]
@@ -49,12 +50,12 @@ playtime_mins = 70
 complexity = "medium"
 
 [[games.copies]]
-owner = "sam"
+owner = "Regina"
 override_max_players = 6
 notes = "Includes Oceania & Asia expansions"
 
 [[games.copies]]
-owner = "jamie"
+owner = "Dominic"
 notes = "Base game"
 
 [[games]]
@@ -67,7 +68,7 @@ playtime_mins = 20
 complexity = "light"
 
 [[games.copies]]
-owner = "taylor"
+owner = "Jenny"
 notes = ""
 
 [[games]]
@@ -80,5 +81,5 @@ playtime_mins = 120
 complexity = "heavy"
 
 [[games.copies]]
-owner = "alex"
+owner = "Geri"
 notes = "Deluxe edition"

@@ -93,7 +93,7 @@ pub fn match_games(library: &Library, query: &GameNightQuery) -> Vec<MatchedGame
 }
 
 fn resolve_copy(library: &Library, game: &Game, copy: &GameCopy) -> Option<AvailableCopy> {
-    let owner = library.friend_by_id(&copy.owner)?.clone();
+    let owner = library.friend_by_name(&copy.owner)?.clone();
     let effective_max_players = copy.override_max_players.unwrap_or(game.max_players);
     Some(AvailableCopy {
         owner,
@@ -134,6 +134,6 @@ mod tests {
         assert_eq!(matches.len(), 1);
         assert_eq!(matches[0].game.id, "wingspan");
         assert_eq!(matches[0].available_copies.len(), 1);
-        assert_eq!(matches[0].available_copies[0].owner.id, "sam");
+        assert_eq!(matches[0].available_copies[0].owner.name, "sam");
     }
 }

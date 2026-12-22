@@ -259,11 +259,11 @@ pub fn App() -> impl IntoView {
 
                             <div class="friend-chips" role="group" aria-label="Select friends attending">
                                 {friends_for_matcher.iter().map(|friend| {
-                                    let fid = friend.id.clone();
-                                    let fid_click = fid.clone();
-                                    let name = friend.name.clone();
+                                    let fname = friend.name.clone();
+                                    let fname_click = fname.clone();
+                                    let fname_label = fname.clone();
                                     let color = friend.color.clone();
-                                    let is_selected = Memo::new(move |_| attending.get().contains(&fid));
+                                    let is_selected = Memo::new(move |_| attending.get().contains(&fname));
 
                                     view! {
                                         <button
@@ -274,14 +274,14 @@ pub fn App() -> impl IntoView {
                                             attr:data-selected=move || is_selected.get().then_some("")
                                             on:click=move |_| {
                                                 attending.update(|set| {
-                                                    if !set.remove(&fid_click) {
-                                                        set.insert(fid_click.clone());
+                                                    if !set.remove(&fname_click) {
+                                                        set.insert(fname_click.clone());
                                                     }
                                                 });
                                             }
                                         >
                                             <span class="dot" aria-hidden="true"></span>
-                                            {name}
+                                            {fname_label}
                                         </button>
                                     }
                                 }).collect_view()}
@@ -315,7 +315,7 @@ pub fn App() -> impl IntoView {
                                     class="link-btn"
                                     on:click=move |_| {
                                         let all: HashSet<String> = library.with_value(|l| {
-                                            l.friends.iter().map(|f| f.id.clone()).collect()
+                                            l.friends.iter().map(|f| f.name.clone()).collect()
                                         });
                                         attending.set(all);
                                     }
@@ -432,7 +432,7 @@ pub fn App() -> impl IntoView {
                                             key=|m| {
                                                 let owners = m.available_copies
                                                     .iter()
-                                                    .map(|c| c.owner.id.as_str())
+                                                    .map(|c| c.owner.name.as_str())
                                                     .collect::<Vec<_>>()
                                                     .join(",");
                                                 format!("{}-{}-{}", m.game.id, m.is_best_count, owners)
@@ -484,7 +484,7 @@ pub fn App() -> impl IntoView {
                                             let mut opts: Vec<Option<String>> = vec![None];
                                             library.with_value(|lib| {
                                                 for f in &lib.friends {
-                                                    opts.push(Some(f.id.clone()));
+                                                    opts.push(Some(f.name.clone()));
                                                 }
                                             });
                                             handle_radiogroup_keydown(ev, &opts, library_owner_filter);
@@ -500,22 +500,22 @@ pub fn App() -> impl IntoView {
                                             on:click=move |_| library_owner_filter.set(None)
                                         >"Everyone"</button>
                                         {friends_for_library.iter().map(|f| {
-                                            let fid = f.id.clone();
-                                            let fid_cmp = f.id.clone();
-                                            let fid_tab = f.id.clone();
-                                            let fid_data = f.id.clone();
-                                            let fid_cls = f.id.clone();
                                             let fname = f.name.clone();
+                                            let fname_cmp = f.name.clone();
+                                            let fname_tab = f.name.clone();
+                                            let fname_data = f.name.clone();
+                                            let fname_cls = f.name.clone();
+                                            let fname_label = f.name.clone();
                                             view! {
                                                 <button
                                                     type="button"
                                                     role="radio"
-                                                    aria-checked=move || if library_owner_filter.get().as_deref() == Some(fid_cmp.as_str()) { "true" } else { "false" }
-                                                    tabindex=move || if library_owner_filter.get().as_deref() == Some(fid_tab.as_str()) { "0" } else { "-1" }
-                                                    attr:data-active=move || (library_owner_filter.get().as_deref() == Some(fid_data.as_str())).then_some("")
-                                                    class=move || if library_owner_filter.get().as_deref() == Some(fid_cls.as_str()) { "pill active" } else { "pill" }
-                                                    on:click=move |_| library_owner_filter.set(Some(fid.clone()))
-                                                >{fname}</button>
+                                                    aria-checked=move || if library_owner_filter.get().as_deref() == Some(fname_cmp.as_str()) { "true" } else { "false" }
+                                                    tabindex=move || if library_owner_filter.get().as_deref() == Some(fname_tab.as_str()) { "0" } else { "-1" }
+                                                    attr:data-active=move || (library_owner_filter.get().as_deref() == Some(fname_data.as_str())).then_some("")
+                                                    class=move || if library_owner_filter.get().as_deref() == Some(fname_cls.as_str()) { "pill active" } else { "pill" }
+                                                    on:click=move |_| library_owner_filter.set(Some(fname.clone()))
+                                                >{fname_label}</button>
                                             }
                                         }).collect_view()}
                                     </div>
@@ -674,7 +674,7 @@ fn LibraryGameCard(game: Game, friends: Vec<Friend>) -> impl IntoView {
             </div>
             <div class="owners-list">
                 {game.copies.into_iter().map(|copy| {
-                    let owner = friends.iter().find(|f| f.id == copy.owner);
+                    let owner = friends.iter().find(|f| f.name == copy.owner);
                     let name = owner.map(|f| f.name.clone()).unwrap_or(copy.owner);
                     let color = owner.map(|f| f.color.clone()).unwrap_or_else(|| "#64748b".into());
                     let note = if copy.notes.is_empty() {
@@ -702,7 +702,7 @@ fn AddGameModal(library: Library, on_close: Callback<()>) -> impl IntoView {
     let default_owner = library
         .friends
         .first()
-        .map(|f| f.id.clone())
+        .map(|f| f.name.clone())
         .unwrap_or_default();
 
     let title = RwSignal::new(String::new());
@@ -840,9 +840,9 @@ fn AddGameModal(library: Library, on_close: Callback<()>) -> impl IntoView {
                             on:change=move |ev| owner.set(event_target_value(&ev))
                         >
                             {library.friends.iter().map(|f| {
-                                let fid = f.id.clone();
                                 let fname = f.name.clone();
-                                view! { <option value=fid>{fname}</option> }
+                                let fname_label = f.name.clone();
+                                view! { <option value=fname>{fname_label}</option> }
                             }).collect_view()}
                         </select>
                     </label>
@@ -1026,9 +1026,9 @@ fn parse_initial_url(lib: &Library) -> UrlState {
         if let Some((k, v)) = pair.split_once('=') {
             match k {
                 "who" => {
-                    for id in v.split(',') {
-                        if lib.friend_by_id(id).is_some() {
-                            state.attending.insert(id.to_string());
+                    for name in v.split(',') {
+                        if lib.friend_by_name(name).is_some() {
+                            state.attending.insert(name.to_string());
                         }
                     }
                 }
