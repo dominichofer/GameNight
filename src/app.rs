@@ -1,7 +1,7 @@
 use gamenight::load_embedded_library;
 use gamenight::matcher::{match_games, GameNightQuery, MatchedGame};
 use gamenight::models::{Complexity, Friend, Game, Library};
-use leptos::ev::{KeyboardEvent, MouseEvent};
+use leptos::ev::{KeyboardEvent, MouseEvent, SubmitEvent};
 use leptos::html;
 use leptos::prelude::*;
 use std::collections::HashSet;
@@ -38,10 +38,9 @@ pub fn App() -> impl IntoView {
 
     let active_tab = RwSignal::new(Tab::Matcher);
     let attending = RwSignal::new(initial_url.attending);
-    let extra_guests = RwSignal::new(initial_url.guests);
-    let max_time: RwSignal<Option<u16>> = RwSignal::new(initial_url.time);
+    let guests: RwSignal<Vec<String>> = RwSignal::new(initial_url.guests);
+    let guest_input = RwSignal::new(String::new());
     let complexity_filter: RwSignal<Option<Complexity>> = RwSignal::new(None);
-    let best_only = RwSignal::new(false);
 
     let library_search = RwSignal::new(String::new());
     let library_owner_filter: RwSignal<Option<String>> = RwSignal::new(None);
@@ -54,16 +53,16 @@ pub fn App() -> impl IntoView {
     let library_tab_ref = NodeRef::<html::Button>::new();
 
     let total_players = Memo::new(move |_| {
-        (attending.get().len() as u8).saturating_add(extra_guests.get())
+        (attending.get().len() as u8).saturating_add(guests.get().len() as u8)
     });
 
     let matched_games = Memo::new(move |_| {
         let q = GameNightQuery {
             attending_ids: attending.get(),
-            extra_guests: extra_guests.get(),
-            max_playtime_mins: max_time.get(),
+            extra_guests: guests.get().len() as u8,
+            max_playtime_mins: None,
             complexity: complexity_filter.get(),
-            best_only: best_only.get(),
+            best_only: false,
         };
         library.with_value(|lib| match_games(lib, &q))
     });
@@ -93,9 +92,8 @@ pub fn App() -> impl IntoView {
 
     let copy_share_link = move |_| {
         let who: Vec<String> = attending.get().into_iter().collect();
-        let guests = extra_guests.get();
-        let time = max_time.get();
-        let share_url = build_share_url(&who, guests, time);
+        let guest_names = guests.get();
+        let share_url = build_share_url(&who, &guest_names);
 
         if let Some(win) = web_sys::window() {
             let _ = win.history().and_then(|h| {
@@ -145,6 +143,21 @@ pub fn App() -> impl IntoView {
         }
     });
 
+    let add_guest = move |ev: SubmitEvent| {
+        ev.prevent_default();
+        let name = guest_input.get_untracked().trim().to_string();
+        if name.is_empty() {
+            return;
+        }
+        guests.update(|list| {
+            let exists = list.iter().any(|g| g.eq_ignore_ascii_case(&name));
+            if !exists {
+                list.push(name);
+            }
+        });
+        guest_input.set(String::new());
+    };
+
     let friends_for_matcher = lib_snapshot.friends.clone();
     let friends_for_library = lib_snapshot.friends.clone();
     let total_library_count = lib_snapshot.games.len();
@@ -155,7 +168,6 @@ pub fn App() -> impl IntoView {
         <div class="container">
             <header class="topbar">
                 <div class="brand">
-                    <span class="eyebrow">{lib_snapshot.settings.group_name.clone()}</span>
                     <h1>"GameNight"</h1>
                 </div>
                 <div class="topbar-actions">
@@ -280,125 +292,80 @@ pub fn App() -> impl IntoView {
                                                 });
                                             }
                                         >
-                                            <span class="dot" aria-hidden="true"></span>
                                             {fname_label}
                                         </button>
                                     }
                                 }).collect_view()}
 
-                                <div class="guest-stepper" role="group" aria-label="Extra guests">
-                                    <span class="guest-label" id="guest-label">"+ Guests:"</span>
-                                    <button
-                                        type="button"
-                                        class="step-btn"
-                                        aria-label="Decrease guests"
-                                        disabled=move || extra_guests.get() == 0
-                                        on:click=move |_| extra_guests.update(|g| *g = g.saturating_sub(1))
-                                    >"−"</button>
-                                    <strong
-                                        class="guest-count"
-                                        aria-live="polite"
-                                        aria-labelledby="guest-label"
-                                    >{move || extra_guests.get()}</strong>
-                                    <button
-                                        type="button"
-                                        class="step-btn"
-                                        aria-label="Increase guests"
-                                        on:click=move |_| extra_guests.update(|g| *g = g.saturating_add(1))
-                                    >"+"</button>
-                                </div>
+                                <For
+                                    each=move || guests.get()
+                                    key=|g| g.clone()
+                                    children=move |guest_name| {
+                                        let name_for_remove = guest_name.clone();
+                                        let label = format!("Remove guest {}", guest_name);
+                                        view! {
+                                            <span class="chip guest-chip">
+                                                <span>{guest_name}</span>
+                                                <button
+                                                    type="button"
+                                                    class="guest-remove"
+                                                    aria-label=label
+                                                    on:click=move |_| {
+                                                        guests.update(|list| {
+                                                            list.retain(|g| g != &name_for_remove);
+                                                        });
+                                                    }
+                                                >"×"</button>
+                                            </span>
+                                        }
+                                    }
+                                />
                             </div>
 
-                            <div class="quick-links">
+                            <form class="guest-form" on:submit=add_guest>
+                                <label class="sr-only" for="guest-name-input">"Guest name"</label>
+                                <input
+                                    id="guest-name-input"
+                                    class="guest-input"
+                                    type="text"
+                                    placeholder="Add guest name..."
+                                    prop:value=move || guest_input.get()
+                                    on:input=move |ev| guest_input.set(event_target_value(&ev))
+                                />
                                 <button
-                                    type="button"
-                                    class="link-btn"
-                                    on:click=move |_| {
-                                        let all: HashSet<String> = library.with_value(|l| {
-                                            l.friends.iter().map(|f| f.name.clone()).collect()
-                                        });
-                                        attending.set(all);
-                                    }
-                                >"Select all"</button>
-                                <button
-                                    type="button"
-                                    class="link-btn"
-                                    on:click=move |_| {
-                                        attending.set(HashSet::new());
-                                        extra_guests.set(0);
-                                    }
-                                >"Clear"</button>
-                            </div>
+                                    type="submit"
+                                    class="btn btn-secondary guest-add-btn"
+                                >"+ Add Guest"</button>
+                            </form>
                         </section>
 
-                        <section class="panel" aria-labelledby="heading-constraints">
-                            <h2 id="heading-constraints">"2. Constraints"</h2>
-                            <div class="constraints-grid">
-                                <div class="control-group">
-                                    <span class="control-label" id="label-playtime">"Max Playtime"</span>
-                                    <div
-                                        class="pill-row"
-                                        role="radiogroup"
-                                        aria-labelledby="label-playtime"
-                                        on:keydown=move |ev| {
-                                            let opts = [Some(30u16), Some(60), Some(90), Some(120), Some(180), None];
-                                            handle_radiogroup_keydown(ev, &opts, max_time);
+                        <section class="panel" aria-labelledby="heading-complexity">
+                            <h2 id="heading-complexity">"2. Complexity"</h2>
+                            <div class="control-group">
+                                <span class="control-label sr-only" id="label-complexity">"Complexity"</span>
+                                <div
+                                    class="pill-row"
+                                    role="radiogroup"
+                                    aria-labelledby="label-complexity"
+                                    on:keydown=move |ev| {
+                                        let opts = [None, Some(Complexity::Light), Some(Complexity::Medium), Some(Complexity::Heavy)];
+                                        handle_radiogroup_keydown(ev, &opts, complexity_filter);
+                                    }
+                                >
+                                    {[(None, "Any"), (Some(Complexity::Light), "Light"), (Some(Complexity::Medium), "Medium"), (Some(Complexity::Heavy), "Heavy")].into_iter().map(|(val, label)| {
+                                        let is_active = move || complexity_filter.get() == val;
+                                        view! {
+                                            <button
+                                                type="button"
+                                                role="radio"
+                                                aria-checked=move || if is_active() { "true" } else { "false" }
+                                                tabindex=move || if is_active() { "0" } else { "-1" }
+                                                attr:data-active=move || is_active().then_some("")
+                                                class=move || if is_active() { "pill active" } else { "pill" }
+                                                on:click=move |_| complexity_filter.set(val)
+                                            >{label}</button>
                                         }
-                                    >
-                                        {[(Some(30), "30m"), (Some(60), "60m"), (Some(90), "90m"), (Some(120), "2h"), (Some(180), "3h"), (None, "Any")].into_iter().map(|(val, label)| {
-                                            let is_active = move || max_time.get() == val;
-                                            view! {
-                                                <button
-                                                    type="button"
-                                                    role="radio"
-                                                    aria-checked=move || if is_active() { "true" } else { "false" }
-                                                    tabindex=move || if is_active() { "0" } else { "-1" }
-                                                    attr:data-active=move || is_active().then_some("")
-                                                    class=move || if is_active() { "pill active" } else { "pill" }
-                                                    on:click=move |_| max_time.set(val)
-                                                >{label}</button>
-                                            }
-                                        }).collect_view()}
-                                    </div>
-                                </div>
-
-                                <div class="control-group">
-                                    <span class="control-label" id="label-complexity">"Complexity"</span>
-                                    <div
-                                        class="pill-row"
-                                        role="radiogroup"
-                                        aria-labelledby="label-complexity"
-                                        on:keydown=move |ev| {
-                                            let opts = [None, Some(Complexity::Light), Some(Complexity::Medium), Some(Complexity::Heavy)];
-                                            handle_radiogroup_keydown(ev, &opts, complexity_filter);
-                                        }
-                                    >
-                                        {[(None, "Any"), (Some(Complexity::Light), "Light"), (Some(Complexity::Medium), "Medium"), (Some(Complexity::Heavy), "Heavy")].into_iter().map(|(val, label)| {
-                                            let is_active = move || complexity_filter.get() == val;
-                                            view! {
-                                                <button
-                                                    type="button"
-                                                    role="radio"
-                                                    aria-checked=move || if is_active() { "true" } else { "false" }
-                                                    tabindex=move || if is_active() { "0" } else { "-1" }
-                                                    attr:data-active=move || is_active().then_some("")
-                                                    class=move || if is_active() { "pill active" } else { "pill" }
-                                                    on:click=move |_| complexity_filter.set(val)
-                                                >{label}</button>
-                                            }
-                                        }).collect_view()}
-                                    </div>
-                                </div>
-
-                                <div class="control-group checkbox-group">
-                                    <label class="toggle">
-                                        <input
-                                            type="checkbox"
-                                            prop:checked=move || best_only.get()
-                                            on:change=move |ev| best_only.set(event_target_checked(&ev))
-                                        />
-                                        <span>"Only show games \"Best\" at this exact player count"</span>
-                                    </label>
+                                    }).collect_view()}
                                 </div>
                             </div>
                         </section>
@@ -422,7 +389,7 @@ pub fn App() -> impl IntoView {
                                     when=move || !matched_games.get().is_empty()
                                     fallback=|| view! {
                                         <div class="empty-state" role="status">
-                                            "No games fit these exact constraints. Try adding more time or another friend's collection!"
+                                            "No games match these filters. Try adjusting complexity or adding another friend's collection!"
                                         </div>
                                     }
                                 >
@@ -639,7 +606,6 @@ fn MatchedGameCard(matched: MatchedGame) -> impl IntoView {
                 {matched.available_owners.into_iter().map(|owner| {
                     view! {
                         <span class="owner-pill" style=format!("--chip-color: {};", owner.color)>
-                            <span class="dot" aria-hidden="true"></span>
                             {owner.name}
                         </span>
                     }
@@ -669,7 +635,6 @@ fn LibraryGameCard(game: Game, friends: Vec<Friend>) -> impl IntoView {
                     let color = owner.map(|f| f.color.clone()).unwrap_or_else(|| "#64748b".into());
                     view! {
                         <span class="owner-pill" style=format!("--chip-color: {};", color)>
-                            <span class="dot" aria-hidden="true"></span>
                             {owner_name}
                         </span>
                     }
@@ -965,15 +930,13 @@ fn trap_focus_in_element(container: &web_sys::Element, ev: &KeyboardEvent) {
 
 struct UrlState {
     attending: HashSet<String>,
-    guests: u8,
-    time: Option<u16>,
+    guests: Vec<String>,
 }
 
 fn parse_initial_url(lib: &Library) -> UrlState {
     let mut state = UrlState {
         attending: HashSet::new(),
-        guests: 0,
-        time: None,
+        guests: Vec::new(),
     };
     let Some(win) = web_sys::window() else {
         return state;
@@ -993,13 +956,13 @@ fn parse_initial_url(lib: &Library) -> UrlState {
                     }
                 }
                 "guests" => {
-                    if let Ok(g) = v.parse::<u8>() {
-                        state.guests = g;
-                    }
-                }
-                "time" => {
-                    if let Ok(t) = v.parse::<u16>() {
-                        state.time = Some(t);
+                    for raw in v.split(',') {
+                        let name = raw.trim();
+                        if !name.is_empty()
+                            && !state.guests.iter().any(|g| g.eq_ignore_ascii_case(name))
+                        {
+                            state.guests.push(name.to_string());
+                        }
                     }
                 }
                 _ => {}
@@ -1009,18 +972,16 @@ fn parse_initial_url(lib: &Library) -> UrlState {
     state
 }
 
-fn build_share_url(who: &[String], guests: u8, time: Option<u16>) -> String {
+fn build_share_url(who: &[String], guests: &[String]) -> String {
     let mut params = Vec::new();
     if !who.is_empty() {
         let mut sorted = who.to_vec();
         sorted.sort();
         params.push(format!("who={}", sorted.join(",")));
     }
-    if guests > 0 {
-        params.push(format!("guests={guests}"));
-    }
-    if let Some(t) = time {
-        params.push(format!("time={t}"));
+    if !guests.is_empty() {
+        let encoded: Vec<String> = guests.iter().map(|g| encode_uri(g)).collect();
+        params.push(format!("guests={}", encoded.join(",")));
     }
     let base = web_sys::window()
         .and_then(|w| w.location().href().ok())
