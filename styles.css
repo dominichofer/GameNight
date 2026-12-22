@@ -626,19 +626,11 @@ h2 {
 
 .owners-list {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 0.35rem;
   margin-top: auto;
   padding-top: 0.5rem;
   border-top: 1px solid var(--border);
-}
-
-.owner-row {
-  font-size: 0.82rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.15rem;
 }
 
 .owner-pill {
@@ -646,10 +638,6 @@ h2 {
   background: var(--surface-2);
   border: 1px solid var(--border);
   font-size: 0.78rem;
-}
-
-.owner-note {
-  color: var(--muted);
 }
 
 /* Library Controls & Search */

@@ -47,9 +47,11 @@ fn run() -> Result<(), String> {
     let mut updated_raw = raw_lib.clone();
 
     for new_game in incoming.games {
-        if let Some(existing) = library.games.iter_mut().find(|g| g.id == new_game.id) {
-            for copy in new_game.copies {
-                existing.copies.push(copy);
+        if let Some(existing) = library.games.iter_mut().find(|g| g.title == new_game.title) {
+            for owner in new_game.owners {
+                if !existing.owners.contains(&owner) {
+                    existing.owners.push(owner);
+                }
             }
             library.validate()?;
             updated_raw = toml::to_string_pretty(&library)

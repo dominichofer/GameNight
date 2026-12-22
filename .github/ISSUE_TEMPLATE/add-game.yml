@@ -10,17 +10,12 @@ body:
       value: |
         ```toml
         [[games]]
-        id = "game-slug"
         title = "Game Title"
-        min_players = 2
-        max_players = 4
-        best_players = [3, 4]
-        playtime_mins = 60
+        players = [2, 4]
+        players_best = [3, 4]
+        playtime = [30, 60]
         complexity = "medium"
-
-        [[games.copies]]
-        owner = "alex"
-        notes = ""
+        owners = ["Geri"]
         ```
     validations:
       required: true

@@ -1,6 +1,6 @@
 use gamenight::load_embedded_library;
 use gamenight::matcher::{match_games, GameNightQuery, MatchedGame};
-use gamenight::models::{slugify, Complexity, Friend, Game, Library};
+use gamenight::models::{Complexity, Friend, Game, Library};
 use leptos::ev::{KeyboardEvent, MouseEvent};
 use leptos::html;
 use leptos::prelude::*;
@@ -80,7 +80,7 @@ pub fn App() -> impl IntoView {
                         term.is_empty() || g.title.to_lowercase().contains(&term);
                     let matches_owner = match &owner {
                         None => true,
-                        Some(oid) => g.copies.iter().any(|c| &c.owner == oid),
+                        Some(oid) => g.owners.iter().any(|o| o == oid),
                     };
                     matches_term && matches_owner
                 })
@@ -430,12 +430,12 @@ pub fn App() -> impl IntoView {
                                         <For
                                             each=move || matched_games.get()
                                             key=|m| {
-                                                let owners = m.available_copies
+                                                let owners = m.available_owners
                                                     .iter()
-                                                    .map(|c| c.owner.name.as_str())
+                                                    .map(|o| o.name.as_str())
                                                     .collect::<Vec<_>>()
                                                     .join(",");
-                                                format!("{}-{}-{}", m.game.id, m.is_best_count, owners)
+                                                format!("{}-{}-{}", m.game.title, m.is_best_count, owners)
                                             }
                                             children=move |matched| view! { <MatchedGameCard matched=matched /> }
                                         />
@@ -538,7 +538,7 @@ pub fn App() -> impl IntoView {
                             <div class="card-grid">
                                 <For
                                     each=move || filtered_library_games.get()
-                                    key=|g| g.id.clone()
+                                    key=|g| g.title.clone()
                                     children=move |game| {
                                         let lib = library.get_value();
                                         view! { <LibraryGameCard game=game friends=lib.friends /> }
@@ -600,15 +600,13 @@ where
 #[component]
 fn MatchedGameCard(matched: MatchedGame) -> impl IntoView {
     let g = matched.game;
-    let best_str = if g.best_players.is_empty() {
-        String::new()
-    } else {
-        g.best_players
-            .iter()
-            .map(|n| n.to_string())
-            .collect::<Vec<_>>()
-            .join(", ")
-    };
+    let playtime = g.playtime_label();
+    let best_str = g
+        .players_best
+        .iter()
+        .map(|n| n.to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
 
     view! {
         <article
@@ -621,9 +619,9 @@ fn MatchedGameCard(matched: MatchedGame) -> impl IntoView {
             </div>
 
             <div class="meta-row">
-                <span class="tabular">{format!("{}-{} players", g.min_players, matched.effective_max_players)}</span>
+                <span class="tabular">{format!("{}-{} players", g.players[0], g.players[1])}</span>
                 <span aria-hidden="true">"•"</span>
-                <span class="tabular">{format!("~{} min", g.playtime_mins)}</span>
+                <span class="tabular">{playtime}</span>
                 {(!best_str.is_empty()).then(|| view! {
                     <span aria-hidden="true">"•"</span>
                     <span class="tabular">{format!("Best @ {}", best_str)}</span>
@@ -638,20 +636,12 @@ fn MatchedGameCard(matched: MatchedGame) -> impl IntoView {
             })}
 
             <div class="owners-list">
-                {matched.available_copies.into_iter().map(|copy| {
-                    let note = if copy.notes.is_empty() {
-                        String::new()
-                    } else {
-                        format!(" — {}", copy.notes)
-                    };
+                {matched.available_owners.into_iter().map(|owner| {
                     view! {
-                        <div class="owner-row">
-                            <span class="owner-pill" style=format!("--chip-color: {};", copy.owner.color)>
-                                <span class="dot" aria-hidden="true"></span>
-                                {copy.owner.name}
-                            </span>
-                            <span class="owner-note">{note}</span>
-                        </div>
+                        <span class="owner-pill" style=format!("--chip-color: {};", owner.color)>
+                            <span class="dot" aria-hidden="true"></span>
+                            {owner.name}
+                        </span>
                     }
                 }).collect_view()}
             </div>
@@ -661,6 +651,7 @@ fn MatchedGameCard(matched: MatchedGame) -> impl IntoView {
 
 #[component]
 fn LibraryGameCard(game: Game, friends: Vec<Friend>) -> impl IntoView {
+    let playtime = game.playtime_label();
     view! {
         <article class="game-card">
             <div class="card-top">
@@ -668,28 +659,19 @@ fn LibraryGameCard(game: Game, friends: Vec<Friend>) -> impl IntoView {
                 <span class="complexity-badge">{game.complexity.label()}</span>
             </div>
             <div class="meta-row">
-                <span class="tabular">{format!("{}-{} players", game.min_players, game.max_players)}</span>
+                <span class="tabular">{format!("{}-{} players", game.players[0], game.players[1])}</span>
                 <span aria-hidden="true">"•"</span>
-                <span class="tabular">{format!("~{} min", game.playtime_mins)}</span>
+                <span class="tabular">{playtime}</span>
             </div>
             <div class="owners-list">
-                {game.copies.into_iter().map(|copy| {
-                    let owner = friends.iter().find(|f| f.name == copy.owner);
-                    let name = owner.map(|f| f.name.clone()).unwrap_or(copy.owner);
+                {game.owners.into_iter().map(|owner_name| {
+                    let owner = friends.iter().find(|f| f.name == owner_name);
                     let color = owner.map(|f| f.color.clone()).unwrap_or_else(|| "#64748b".into());
-                    let note = if copy.notes.is_empty() {
-                        String::new()
-                    } else {
-                        format!(" — {}", copy.notes)
-                    };
                     view! {
-                        <div class="owner-row">
-                            <span class="owner-pill" style=format!("--chip-color: {};", color)>
-                                <span class="dot" aria-hidden="true"></span>
-                                {name}
-                            </span>
-                            <span class="owner-note">{note}</span>
-                        </div>
+                        <span class="owner-pill" style=format!("--chip-color: {};", color)>
+                            <span class="dot" aria-hidden="true"></span>
+                            {owner_name}
+                        </span>
                     }
                 }).collect_view()}
             </div>
@@ -710,10 +692,9 @@ fn AddGameModal(library: Library, on_close: Callback<()>) -> impl IntoView {
     let min_players = RwSignal::new("2".to_string());
     let max_players = RwSignal::new("4".to_string());
     let best_players = RwSignal::new("3, 4".to_string());
-    let playtime = RwSignal::new("60".to_string());
+    let min_playtime = RwSignal::new("30".to_string());
+    let max_playtime = RwSignal::new("60".to_string());
     let complexity = RwSignal::new("medium".to_string());
-    let override_max = RwSignal::new(String::new());
-    let notes = RwSignal::new(String::new());
 
     let modal_ref = NodeRef::<html::Div>::new();
     let title_input_ref = NodeRef::<html::Input>::new();
@@ -742,14 +723,10 @@ fn AddGameModal(library: Library, on_close: Callback<()>) -> impl IntoView {
 
     let generated_toml = Memo::new(move |_| {
         let t = title.get().trim().to_string();
-        let id = if t.is_empty() {
-            "new-game".to_string()
-        } else {
-            slugify(&t)
-        };
         let min_p = min_players.get().trim().parse::<u8>().unwrap_or(2);
         let max_p = max_players.get().trim().parse::<u8>().unwrap_or(4);
-        let time_m = playtime.get().trim().parse::<u16>().unwrap_or(60);
+        let min_t = min_playtime.get().trim().parse::<u16>().unwrap_or(30);
+        let max_t = max_playtime.get().trim().parse::<u16>().unwrap_or(min_t);
         let best_list: Vec<String> = best_players
             .get()
             .split(',')
@@ -757,18 +734,13 @@ fn AddGameModal(library: Library, on_close: Callback<()>) -> impl IntoView {
             .map(|n| n.to_string())
             .collect();
 
-        let mut out = format!(
-            "[[games]]\nid = \"{id}\"\ntitle = \"{}\"\nmin_players = {min_p}\nmax_players = {max_p}\nbest_players = [{}]\nplaytime_mins = {time_m}\ncomplexity = \"{}\"\n\n[[games.copies]]\nowner = \"{}\"\n",
+        format!(
+            "[[games]]\ntitle = \"{}\"\nplayers = [{min_p}, {max_p}]\nplayers_best = [{}]\nplaytime = [{min_t}, {max_t}]\ncomplexity = \"{}\"\nowners = [\"{}\"]\n",
             escape_toml(&t),
             best_list.join(", "),
             complexity.get(),
-            owner.get(),
-        );
-        if let Ok(ov) = override_max.get().trim().parse::<u8>() {
-            out.push_str(&format!("override_max_players = {ov}\n"));
-        }
-        out.push_str(&format!("notes = \"{}\"\n", escape_toml(notes.get().trim())));
-        out
+            escape_toml(&owner.get()),
+        )
     });
 
     let issue_url = Memo::new(move |_| {
@@ -880,14 +852,25 @@ fn AddGameModal(library: Library, on_close: Callback<()>) -> impl IntoView {
                         />
                     </label>
 
-                    <label for="game-playtime">
-                        "Playtime (mins)"
+                    <label for="game-min-playtime">
+                        "Min Playtime (mins)"
                         <input
-                            id="game-playtime"
+                            id="game-min-playtime"
                             type="number"
                             min="5"
-                            prop:value=move || playtime.get()
-                            on:input=move |ev| playtime.set(event_target_value(&ev))
+                            prop:value=move || min_playtime.get()
+                            on:input=move |ev| min_playtime.set(event_target_value(&ev))
+                        />
+                    </label>
+
+                    <label for="game-max-playtime">
+                        "Max Playtime (mins)"
+                        <input
+                            id="game-max-playtime"
+                            type="number"
+                            min="5"
+                            prop:value=move || max_playtime.get()
+                            on:input=move |ev| max_playtime.set(event_target_value(&ev))
                         />
                     </label>
 
@@ -901,29 +884,6 @@ fn AddGameModal(library: Library, on_close: Callback<()>) -> impl IntoView {
                             <option value="medium" selected>"Medium"</option>
                             <option value="heavy">"Heavy"</option>
                         </select>
-                    </label>
-
-                    <label for="game-override-max">
-                        "Expansion Max Players (optional)"
-                        <input
-                            id="game-override-max"
-                            type="number"
-                            min="1"
-                            placeholder="e.g. 6"
-                            prop:value=move || override_max.get()
-                            on:input=move |ev| override_max.set(event_target_value(&ev))
-                        />
-                    </label>
-
-                    <label class="full-width" for="game-notes">
-                        "Copy Notes / Expansions"
-                        <input
-                            id="game-notes"
-                            type="text"
-                            placeholder="e.g. Includes Rise of Ix expansion"
-                            prop:value=move || notes.get()
-                            on:input=move |ev| notes.set(event_target_value(&ev))
-                        />
                     </label>
                 </div>
 

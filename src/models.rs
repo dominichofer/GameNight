@@ -54,25 +54,24 @@ impl Complexity {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Game {
-    pub id: String,
     pub title: String,
-    pub min_players: u8,
-    pub max_players: u8,
+    pub players: [u8; 2],
     #[serde(default)]
-    pub best_players: Vec<u8>,
-    pub playtime_mins: u16,
+    pub players_best: Vec<u8>,
+    pub playtime: [u16; 2],
     pub complexity: Complexity,
     #[serde(default)]
-    pub copies: Vec<GameCopy>,
+    pub owners: Vec<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub struct GameCopy {
-    pub owner: String,
-    #[serde(default)]
-    pub override_max_players: Option<u8>,
-    #[serde(default)]
-    pub notes: String,
+impl Game {
+    pub fn playtime_label(&self) -> String {
+        if self.playtime[0] == self.playtime[1] {
+            format!("{} min", self.playtime[0])
+        } else {
+            format!("{}-{} min", self.playtime[0], self.playtime[1])
+        }
+    }
 }
 
 impl Library {
@@ -93,37 +92,35 @@ impl Library {
             }
         }
 
-        let mut game_ids = HashSet::new();
+        let mut game_titles = HashSet::new();
         for g in &self.games {
-            if g.id.trim().is_empty() || g.title.trim().is_empty() {
-                return Err(format!("Game id and title must not be empty ({})", g.id));
+            if g.title.trim().is_empty() {
+                return Err("Game title must not be empty".into());
             }
-            if !game_ids.insert(g.id.as_str()) {
-                return Err(format!("Duplicate game id: {}", g.id));
+            if !game_titles.insert(g.title.as_str()) {
+                return Err(format!("Duplicate game title: {}", g.title));
             }
-            if g.min_players == 0 || g.min_players > g.max_players {
+            if g.players[0] == 0 || g.players[0] > g.players[1] {
                 return Err(format!(
                     "Invalid player range for '{}': {}-{}",
-                    g.title, g.min_players, g.max_players
+                    g.title, g.players[0], g.players[1]
                 ));
             }
-            if g.copies.is_empty() {
-                return Err(format!("Game '{}' must have at least one copy", g.title));
+            if g.playtime[0] == 0 || g.playtime[0] > g.playtime[1] {
+                return Err(format!(
+                    "Invalid playtime range for '{}': {}-{}",
+                    g.title, g.playtime[0], g.playtime[1]
+                ));
             }
-            for copy in &g.copies {
-                if !friend_names.contains(copy.owner.as_str()) {
+            if g.owners.is_empty() {
+                return Err(format!("Game '{}' must have at least one owner", g.title));
+            }
+            for owner in &g.owners {
+                if !friend_names.contains(owner.as_str()) {
                     return Err(format!(
                         "Game '{}' references unknown owner '{}'",
-                        g.title, copy.owner
+                        g.title, owner
                     ));
-                }
-                if let Some(max_ov) = copy.override_max_players {
-                    if max_ov < g.min_players {
-                        return Err(format!(
-                            "Copy of '{}' owned by '{}' has override_max_players < min_players",
-                            g.title, copy.owner
-                        ));
-                    }
                 }
             }
         }
@@ -133,19 +130,4 @@ impl Library {
     pub fn friend_by_name(&self, name: &str) -> Option<&Friend> {
         self.friends.iter().find(|f| f.name == name)
     }
-}
-
-pub fn slugify(input: &str) -> String {
-    let mut out = String::new();
-    let mut prev_dash = false;
-    for ch in input.chars().flat_map(|c| c.to_lowercase()) {
-        if ch.is_ascii_alphanumeric() {
-            out.push(ch);
-            prev_dash = false;
-        } else if !prev_dash && !out.is_empty() {
-            out.push('-');
-            prev_dash = true;
-        }
-    }
-    out.trim_end_matches('-').to_string()
 }

@@ -23,58 +23,33 @@ name = "Michi"
 color = "#db2fcd"
 
 [[games]]
-id = "cascadia"
 title = "Cascadia"
-min_players = 1
-max_players = 4
-best_players = [2, 3]
-playtime_mins = 45
+players = [1, 4]
+players_best = [2, 3]
+playtime = [30, 45]
 complexity = "light"
-
-[[games.copies]]
-owner = "Geri"
-notes = ""
+owners = ["Geri"]
 
 [[games]]
-id = "wingspan"
 title = "Wingspan"
-min_players = 1
-max_players = 5
-best_players = [3, 4]
-playtime_mins = 70
+players = [1, 5]
+players_best = [3, 4]
+playtime = [40, 70]
 complexity = "medium"
-
-[[games.copies]]
-owner = "Regina"
-override_max_players = 6
-notes = "Includes Oceania & Asia expansions"
-
-[[games.copies]]
-owner = "Dominic"
-notes = "Base game"
+owners = ["Regina", "Dominic"]
 
 [[games]]
-id = "scout"
 title = "SCOUT"
-min_players = 2
-max_players = 5
-best_players = [4, 5]
-playtime_mins = 20
+players = [2, 5]
+players_best = [4, 5]
+playtime = [15, 20]
 complexity = "light"
-
-[[games.copies]]
-owner = "Jenny"
-notes = ""
+owners = ["Jenny"]
 
 [[games]]
-id = "brass-birmingham"
 title = "Brass: Birmingham"
-min_players = 2
-max_players = 4
-best_players = [3, 4]
-playtime_mins = 120
+players = [2, 4]
+players_best = [3, 4]
+playtime = [60, 120]
 complexity = "heavy"
-
-[[games.copies]]
-owner = "Geri"
-notes = "Deluxe edition"
+owners = ["Geri"]

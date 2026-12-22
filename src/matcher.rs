@@ -1,4 +1,4 @@
-use crate::models::{Complexity, Friend, Game, GameCopy, Library};
+use crate::models::{Complexity, Friend, Game, Library};
 use std::collections::HashSet;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,18 +17,10 @@ impl GameNightQuery {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AvailableCopy {
-    pub owner: Friend,
-    pub effective_max_players: u8,
-    pub notes: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MatchedGame {
     pub game: Game,
-    pub available_copies: Vec<AvailableCopy>,
+    pub available_owners: Vec<Friend>,
     pub is_best_count: bool,
-    pub effective_max_players: u8,
 }
 
 pub fn match_games(library: &Library, query: &GameNightQuery) -> Vec<MatchedGame> {
@@ -40,8 +32,11 @@ pub fn match_games(library: &Library, query: &GameNightQuery) -> Vec<MatchedGame
     let mut results = Vec::new();
 
     for game in &library.games {
+        if total_players < game.players[0] || total_players > game.players[1] {
+            continue;
+        }
         if let Some(max_time) = query.max_playtime_mins {
-            if game.playtime_mins > max_time {
+            if game.playtime[1] > max_time {
                 continue;
             }
         }
@@ -51,55 +46,37 @@ pub fn match_games(library: &Library, query: &GameNightQuery) -> Vec<MatchedGame
             }
         }
 
-        let available_copies: Vec<AvailableCopy> = game
-            .copies
+        let available_owners: Vec<Friend> = game
+            .owners
             .iter()
-            .filter(|copy| query.attending_ids.contains(&copy.owner))
-            .filter_map(|copy| resolve_copy(library, game, copy))
-            .filter(|ac| total_players >= game.min_players && total_players <= ac.effective_max_players)
+            .filter(|owner| query.attending_ids.contains(*owner))
+            .filter_map(|owner| library.friend_by_name(owner).cloned())
             .collect();
 
-        if available_copies.is_empty() {
+        if available_owners.is_empty() {
             continue;
         }
 
-        let is_best_count = game.best_players.contains(&total_players);
+        let is_best_count = game.players_best.contains(&total_players);
         if query.best_only && !is_best_count {
             continue;
         }
 
-        let effective_max_players = available_copies
-            .iter()
-            .map(|c| c.effective_max_players)
-            .max()
-            .unwrap_or(game.max_players);
-
         results.push(MatchedGame {
             game: game.clone(),
-            available_copies,
+            available_owners,
             is_best_count,
-            effective_max_players,
         });
     }
 
     results.sort_by(|a, b| {
         b.is_best_count
             .cmp(&a.is_best_count)
-            .then_with(|| a.game.playtime_mins.cmp(&b.game.playtime_mins))
+            .then_with(|| a.game.playtime[1].cmp(&b.game.playtime[1]))
             .then_with(|| a.game.title.cmp(&b.game.title))
     });
 
     results
-}
-
-fn resolve_copy(library: &Library, game: &Game, copy: &GameCopy) -> Option<AvailableCopy> {
-    let owner = library.friend_by_name(&copy.owner)?.clone();
-    let effective_max_players = copy.override_max_players.unwrap_or(game.max_players);
-    Some(AvailableCopy {
-        owner,
-        effective_max_players,
-        notes: copy.notes.clone(),
-    })
 }
 
 #[cfg(test)]
@@ -115,25 +92,32 @@ mod tests {
     }
 
     #[test]
-    fn filters_by_attendance_ownership_and_expansions() {
+    fn filters_by_attendance_ownership_and_player_count() {
         let lib = load_embedded_library();
 
         let mut attending = HashSet::new();
-        attending.insert("sam".to_string());
-        attending.insert("jamie".to_string());
+        attending.insert("Regina".to_string());
+        attending.insert("Jenny".to_string());
 
         let q = GameNightQuery {
             attending_ids: attending,
-            extra_guests: 4,
+            extra_guests: 3,
             max_playtime_mins: Some(90),
             complexity: None,
             best_only: false,
         };
 
         let matches = match_games(&lib, &q);
-        assert_eq!(matches.len(), 1);
-        assert_eq!(matches[0].game.id, "wingspan");
-        assert_eq!(matches[0].available_copies.len(), 1);
-        assert_eq!(matches[0].available_copies[0].owner.name, "sam");
+        assert_eq!(matches.len(), 2);
+        // SCOUT is best at 5 players, so it comes first
+        assert_eq!(matches[0].game.title, "SCOUT");
+        assert!(matches[0].is_best_count);
+        assert_eq!(matches[0].available_owners.len(), 1);
+        assert_eq!(matches[0].available_owners[0].name, "Jenny");
+
+        assert_eq!(matches[1].game.title, "Wingspan");
+        assert!(!matches[1].is_best_count);
+        assert_eq!(matches[1].available_owners.len(), 1);
+        assert_eq!(matches[1].available_owners[0].name, "Regina");
     }
 }
