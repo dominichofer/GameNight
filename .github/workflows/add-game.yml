@@ -27,7 +27,6 @@ jobs:
         continue-on-error: true
         env:
           ISSUE_BODY: ${{ github.event.issue.body }}
-          ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
           ISSUE_AUTHOR_ASSOC: ${{ github.event.issue.author_association }}
           ISSUE_APPROVED: ${{ contains(github.event.issue.labels.*.name, 'approved') }}
         run: |
@@ -44,7 +43,7 @@ jobs:
           \`\`\`
           $ERR_MSG
           \`\`\`
-          *(If this is a valid game from a friend without a linked GitHub handle, an owner can add the \`approved\` label to apply it.)*"
+          *(If this is a valid game submission, an owner can add the \`approved\` label to apply it.)*"
           exit 1
 
       - name: Commit & Push library.toml

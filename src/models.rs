@@ -26,8 +26,6 @@ fn default_group_name() -> String {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Friend {
     pub name: String,
-    #[serde(default)]
-    pub github: String,
     #[serde(default = "default_color")]
     pub color: String,
 }

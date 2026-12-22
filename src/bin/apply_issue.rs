@@ -20,7 +20,6 @@ fn main() {
 fn run() -> Result<(), String> {
     let issue_body = env::var("ISSUE_BODY")
         .map_err(|_| "ISSUE_BODY env var is required".to_string())?;
-    let actor = env::var("ISSUE_AUTHOR").unwrap_or_default().to_lowercase();
     let association = env::var("ISSUE_AUTHOR_ASSOC").unwrap_or_default();
     let is_approved_label = env::var("ISSUE_APPROVED").unwrap_or_default() == "true";
 
@@ -29,14 +28,9 @@ fn run() -> Result<(), String> {
         .map_err(|e| format!("Failed to read data/library.toml: {e}"))?;
     let mut library = Library::from_toml(&raw_lib)?;
 
-    let is_known_friend = !actor.is_empty()
-        && library
-            .friends
-            .iter()
-            .any(|f| !f.github.is_empty() && f.github.to_lowercase() == actor);
     let is_trusted_assoc = matches!(association.as_str(), "OWNER" | "MEMBER" | "COLLABORATOR");
 
-    if !is_known_friend && !is_trusted_assoc && !is_approved_label {
+    if !is_trusted_assoc && !is_approved_label {
         return Err("UNAUTHORIZED: Waiting for repo owner to add the `approved` label.".into());
     }
 
