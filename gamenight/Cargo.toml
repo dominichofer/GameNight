@@ -1,0 +1,27 @@
+[package]
+name = "gamenight"
+version = "0.1.0"
+edition = "2021"
+default-run = "gamenight"
+
+[[bin]]
+name = "gamenight"
+path = "src/main.rs"
+
+[[bin]]
+name = "apply-issue"
+path = "src/bin/apply_issue.rs"
+
+[dependencies]
+leptos = { version = "0.8", features = ["csr"] }
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+console_error_panic_hook = "0.1"
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = [
+    "Window",
+    "Location",
+    "Navigator",
+    "Clipboard",
+    "History",
+] }

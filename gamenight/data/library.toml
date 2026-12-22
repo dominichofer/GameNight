@@ -1,0 +1,84 @@
+[settings]
+group_name = "Dice & Chill"
+repo = "dominichofer/BoardGames"
+
+[[friends]]
+id = "alex"
+name = "Alex"
+github = ""
+color = "#6366f1"
+
+[[friends]]
+id = "sam"
+name = "Sam"
+github = ""
+color = "#ec4899"
+
+[[friends]]
+id = "jamie"
+name = "Jamie"
+github = ""
+color = "#10b981"
+
+[[friends]]
+id = "taylor"
+name = "Taylor"
+github = ""
+color = "#f59e0b"
+
+[[games]]
+id = "cascadia"
+title = "Cascadia"
+min_players = 1
+max_players = 4
+best_players = [2, 3]
+playtime_mins = 45
+complexity = "light"
+
+[[games.copies]]
+owner = "alex"
+notes = ""
+
+[[games]]
+id = "wingspan"
+title = "Wingspan"
+min_players = 1
+max_players = 5
+best_players = [3, 4]
+playtime_mins = 70
+complexity = "medium"
+
+[[games.copies]]
+owner = "sam"
+override_max_players = 6
+notes = "Includes Oceania & Asia expansions"
+
+[[games.copies]]
+owner = "jamie"
+notes = "Base game"
+
+[[games]]
+id = "scout"
+title = "SCOUT"
+min_players = 2
+max_players = 5
+best_players = [4, 5]
+playtime_mins = 20
+complexity = "light"
+
+[[games.copies]]
+owner = "taylor"
+notes = ""
+
+[[games]]
+id = "brass-birmingham"
+title = "Brass: Birmingham"
+min_players = 2
+max_players = 4
+best_players = [3, 4]
+playtime_mins = 120
+complexity = "heavy"
+
+[[games.copies]]
+owner = "alex"
+notes = "Deluxe edition"

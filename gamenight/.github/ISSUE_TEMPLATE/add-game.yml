@@ -1,0 +1,26 @@
+name: Add Board Game
+description: Add a game to the group's library
+labels: ["add-game"]
+body:
+  - type: textarea
+    id: toml_block
+    attributes:
+      label: Game TOML
+      description: Paste the TOML block (or let the GameNight web app fill this in for you).
+      value: |
+        ```toml
+        [[games]]
+        id = "game-slug"
+        title = "Game Title"
+        min_players = 2
+        max_players = 4
+        best_players = [3, 4]
+        playtime_mins = 60
+        complexity = "medium"
+
+        [[games.copies]]
+        owner = "alex"
+        notes = ""
+        ```
+    validations:
+      required: true

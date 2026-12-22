@@ -1,0 +1,72 @@
+name: Process Add-Game Issue
+
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions:
+  contents: write
+  issues: write
+  pages: write
+  id-token: write
+
+jobs:
+  apply:
+    if: contains(github.event.issue.labels.*.name, 'add-game') && github.event.issue.state == 'open'
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Apply issue to data/library.toml
+        id: apply
+        continue-on-error: true
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
+          ISSUE_AUTHOR_ASSOC: ${{ github.event.issue.author_association }}
+          ISSUE_APPROVED: ${{ contains(github.event.issue.labels.*.name, 'approved') }}
+        run: |
+          cargo run --bin apply-issue 2> apply_err.log
+
+      - name: Handle error or pending approval
+        if: steps.apply.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUM: ${{ github.event.issue.number }}
+        run: |
+          ERR_MSG=$(cat apply_err.log)
+          gh issue comment "$ISSUE_NUM" --body "Could not auto-apply yet:
+          \`\`\`
+          $ERR_MSG
+          \`\`\`
+          *(If this is a valid game from a friend without a linked GitHub handle, an owner can add the \`approved\` label to apply it.)*"
+          exit 1
+
+      - name: Commit & Push library.toml
+        id: commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUM: ${{ github.event.issue.number }}
+        run: |
+          git config user.name "gamenight-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/library.toml
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "Add game from issue #$ISSUE_NUM"
+            git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            gh issue comment "$ISSUE_NUM" --body "Added to \`data/library.toml\`! Deploying updated site to GitHub Pages now."
+            gh issue close "$ISSUE_NUM"
+          fi
+
+  deploy:
+    needs: apply
+    if: needs.apply.outputs.changed == 'true'
+    uses: ./.github/workflows/deploy.yml
