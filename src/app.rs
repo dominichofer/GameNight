@@ -84,6 +84,9 @@ pub fn App() -> impl IntoView {
         }
     };
 
+    let friends_for_matcher = lib_snapshot.friends.clone();
+    let friends_for_library = lib_snapshot.friends.clone();
+
     view! {
         <div class="container">
             <header class="topbar">
@@ -132,7 +135,7 @@ pub fn App() -> impl IntoView {
                     </div>
 
                     <div class="friend-chips">
-                        {lib_snapshot.friends.iter().map(|friend| {
+                        {friends_for_matcher.iter().map(|friend| {
                             let fid = friend.id.clone();
                             let fid_click = fid.clone();
                             let name = friend.name.clone();
@@ -292,7 +295,7 @@ pub fn App() -> impl IntoView {
                                 class=move || if library_owner_filter.get().is_none() { "pill active" } else { "pill" }
                                 on:click=move |_| library_owner_filter.set(None)
                             >"Everyone"</button>
-                            {lib_snapshot.friends.iter().map(|f| {
+                            {friends_for_library.iter().map(|f| {
                                 let fid = f.id.clone();
                                 let fid_cmp = f.id.clone();
                                 let fname = f.name.clone();
