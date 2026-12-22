@@ -338,66 +338,64 @@ h2 {
   background: color-mix(in srgb, var(--chip-color, var(--accent)) 22%, var(--surface));
 }
 
-.chip.guest-chip {
-  cursor: default;
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  padding-right: 0.45rem;
-}
-
-.guest-remove {
-  width: 22px;
-  height: 22px;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
+/* Add Guest Inline Bubble */
+.chip-add {
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  padding: 0;
   justify-content: center;
-  font-size: 1rem;
+  border-style: dashed;
+  border-color: var(--border-strong);
+  color: var(--muted);
+  font-size: 1.25rem;
+  font-weight: 500;
   line-height: 1;
-  transition:
-    background-color var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .guest-remove:hover {
-    background: rgba(255, 255, 255, 0.14);
+  .chip-add:hover {
     color: var(--text);
+    background: var(--surface-hover);
+    border-color: var(--accent);
   }
 }
 
-/* Add Guest Form */
-.guest-form {
-  display: flex;
-  gap: 0.5rem;
-  margin-top: 0.85rem;
-  flex-wrap: wrap;
-}
-
-.guest-input {
-  flex: 1 1 180px;
-  max-width: 260px;
-  padding: 0.5rem 0.8rem;
-  min-height: 38px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border);
+.chip-input-wrap {
+  padding: 0 0.8rem;
   background: var(--bg);
+  border-color: var(--accent);
+  cursor: text;
+}
+
+.chip-input-wrap:active {
+  transform: none;
+}
+
+.chip-input {
+  width: 120px;
+  background: transparent;
+  border: none;
   color: var(--text);
+  font: inherit;
   font-size: 0.9rem;
-  transition: border-color var(--duration-fast) var(--ease-standard);
+  font-weight: 600;
+  padding: 0;
+  outline: none;
 }
 
-.guest-input::placeholder {
+.chip-input:focus-visible {
+  outline: none;
+}
+
+.chip-input-wrap:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.chip-input::placeholder {
   color: var(--muted);
-}
-
-.guest-add-btn {
-  min-height: 38px;
-  padding: 0.45rem 0.9rem;
+  font-weight: 500;
 }
 
 /* Constraints & Radiogroups */

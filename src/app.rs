@@ -1,33 +1,11 @@
 use gamenight::load_embedded_library;
 use gamenight::matcher::{match_games, GameNightQuery, MatchedGame};
-use gamenight::models::{Complexity, Friend, Game, Library};
+use gamenight::models::{Complexity, Library};
 use leptos::ev::{KeyboardEvent, MouseEvent, SubmitEvent};
 use leptos::html;
 use leptos::prelude::*;
 use std::collections::HashSet;
 use wasm_bindgen::JsCast;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Tab {
-    Matcher,
-    Library,
-}
-
-impl Tab {
-    fn id(self) -> &'static str {
-        match self {
-            Tab::Matcher => "tab-matcher",
-            Tab::Library => "tab-library",
-        }
-    }
-
-    fn panel_id(self) -> &'static str {
-        match self {
-            Tab::Matcher => "panel-matcher",
-            Tab::Library => "panel-library",
-        }
-    }
-}
 
 #[component]
 pub fn App() -> impl IntoView {
@@ -36,63 +14,50 @@ pub fn App() -> impl IntoView {
 
     let initial_url = parse_initial_url(&lib_snapshot);
 
-    let active_tab = RwSignal::new(Tab::Matcher);
     let attending = RwSignal::new(initial_url.attending);
     let guests: RwSignal<Vec<String>> = RwSignal::new(initial_url.guests);
     let guest_input = RwSignal::new(String::new());
-    let complexity_filter: RwSignal<Option<Complexity>> = RwSignal::new(None);
-
-    let library_search = RwSignal::new(String::new());
-    let library_owner_filter: RwSignal<Option<String>> = RwSignal::new(None);
+    let show_guest_input = RwSignal::new(false);
+    let guest_input_ref = NodeRef::<html::Input>::new();
+    let complexity_filter: RwSignal<HashSet<Complexity>> = RwSignal::new(
+        [Complexity::Light, Complexity::Medium, Complexity::Heavy]
+            .into_iter()
+            .collect(),
+    );
 
     let show_add_modal = RwSignal::new(false);
     let toast_msg: RwSignal<Option<String>> = RwSignal::new(None);
 
+    let add_guest_trigger_ref = NodeRef::<html::Button>::new();
     let add_game_trigger_ref = NodeRef::<html::Button>::new();
-    let matcher_tab_ref = NodeRef::<html::Button>::new();
-    let library_tab_ref = NodeRef::<html::Button>::new();
 
-    let total_players = Memo::new(move |_| {
-        (attending.get().len() as u8).saturating_add(guests.get().len() as u8)
-    });
+    let total_players = Memo::new(move |_| attending.get().len() as u8);
 
     let matched_games = Memo::new(move |_| {
         let q = GameNightQuery {
             attending_ids: attending.get(),
-            extra_guests: guests.get().len() as u8,
+            extra_guests: 0,
             max_playtime_mins: None,
-            complexity: complexity_filter.get(),
+            complexities: complexity_filter.get(),
             best_only: false,
         };
         library.with_value(|lib| match_games(lib, &q))
     });
 
-    let filtered_library_games = Memo::new(move |_| {
-        let term = library_search.get().trim().to_lowercase();
-        let owner = library_owner_filter.get();
-        library.with_value(|lib| {
-            let mut games: Vec<Game> = lib
-                .games
-                .iter()
-                .filter(|g| {
-                    let matches_term =
-                        term.is_empty() || g.title.to_lowercase().contains(&term);
-                    let matches_owner = match &owner {
-                        None => true,
-                        Some(oid) => g.owners.iter().any(|o| o == oid),
-                    };
-                    matches_term && matches_owner
-                })
-                .cloned()
-                .collect();
-            games.sort_by(|a, b| a.title.cmp(&b.title));
-            games
-        })
-    });
-
     let copy_share_link = move |_| {
-        let who: Vec<String> = attending.get().into_iter().collect();
-        let guest_names = guests.get();
+        let selected = attending.get();
+        let who: Vec<String> = library.with_value(|lib| {
+            lib.friends
+                .iter()
+                .filter(|f| selected.contains(&f.name))
+                .map(|f| f.name.clone())
+                .collect()
+        });
+        let guest_names: Vec<String> = guests
+            .get()
+            .into_iter()
+            .filter(|g| selected.contains(g))
+            .collect();
         let share_url = build_share_url(&who, &guest_names);
 
         if let Some(win) = web_sys::window() {
@@ -102,37 +67,6 @@ pub fn App() -> impl IntoView {
             let clipboard = win.navigator().clipboard();
             let _ = clipboard.write_text(&share_url);
             toast_msg.set(Some("Invite link copied to clipboard!".into()));
-        }
-    };
-
-    let on_tab_keydown = move |ev: KeyboardEvent| {
-        let target_tab = match ev.key().as_str() {
-            "ArrowRight" | "ArrowLeft" => {
-                if active_tab.get_untracked() == Tab::Matcher {
-                    Some(Tab::Library)
-                } else {
-                    Some(Tab::Matcher)
-                }
-            }
-            "Home" => Some(Tab::Matcher),
-            "End" => Some(Tab::Library),
-            _ => None,
-        };
-        if let Some(next) = target_tab {
-            ev.prevent_default();
-            active_tab.set(next);
-            match next {
-                Tab::Matcher => {
-                    if let Some(el) = matcher_tab_ref.get() {
-                        let _ = el.focus();
-                    }
-                }
-                Tab::Library => {
-                    if let Some(el) = library_tab_ref.get() {
-                        let _ = el.focus();
-                    }
-                }
-            }
         }
     };
 
@@ -149,18 +83,55 @@ pub fn App() -> impl IntoView {
         if name.is_empty() {
             return;
         }
-        guests.update(|list| {
-            let exists = list.iter().any(|g| g.eq_ignore_ascii_case(&name));
-            if !exists {
-                list.push(name);
-            }
+        let existing_friend = library.with_value(|lib| {
+            lib.friends
+                .iter()
+                .find(|f| f.name.eq_ignore_ascii_case(&name))
+                .map(|f| f.name.clone())
         });
+        if let Some(friend_name) = existing_friend {
+            attending.update(|set| {
+                set.insert(friend_name);
+            });
+        } else {
+            let mut canonical = name.clone();
+            guests.update(|list| {
+                if let Some(existing) = list.iter().find(|g| g.eq_ignore_ascii_case(&name)) {
+                    canonical = existing.clone();
+                } else {
+                    list.push(name);
+                }
+            });
+            attending.update(|set| {
+                set.insert(canonical);
+            });
+        }
         guest_input.set(String::new());
+        if let Some(input) = guest_input_ref.get() {
+            let _ = input.focus();
+        }
+    };
+
+    Effect::new(move |_| {
+        if show_guest_input.get() {
+            if let Some(input) = guest_input_ref.get() {
+                let _ = input.focus();
+            }
+        }
+    });
+
+    let on_guest_input_keydown = move |ev: KeyboardEvent| {
+        if ev.key() == "Escape" {
+            ev.prevent_default();
+            guest_input.set(String::new());
+            show_guest_input.set(false);
+            if let Some(btn) = add_guest_trigger_ref.get() {
+                let _ = btn.focus();
+            }
+        }
     };
 
     let friends_for_matcher = lib_snapshot.friends.clone();
-    let friends_for_library = lib_snapshot.friends.clone();
-    let total_library_count = lib_snapshot.games.len();
 
     view! {
         <a class="skip-link" href="#main-content">"Skip to main content"</a>
@@ -210,51 +181,8 @@ pub fn App() -> impl IntoView {
                 </div>
             </Show>
 
-            <div
-                class="tabs"
-                role="tablist"
-                aria-label="GameNight views"
-                on:keydown=on_tab_keydown
-            >
-                <button
-                    node_ref=matcher_tab_ref
-                    type="button"
-                    role="tab"
-                    id=Tab::Matcher.id()
-                    aria-controls=Tab::Matcher.panel_id()
-                    aria-selected=move || if active_tab.get() == Tab::Matcher { "true" } else { "false" }
-                    tabindex=move || if active_tab.get() == Tab::Matcher { "0" } else { "-1" }
-                    attr:data-active=move || (active_tab.get() == Tab::Matcher).then_some("")
-                    class=move || if active_tab.get() == Tab::Matcher { "tab active" } else { "tab" }
-                    on:click=move |_| active_tab.set(Tab::Matcher)
-                >
-                    "Plan Game Night"
-                </button>
-                <button
-                    node_ref=library_tab_ref
-                    type="button"
-                    role="tab"
-                    id=Tab::Library.id()
-                    aria-controls=Tab::Library.panel_id()
-                    aria-selected=move || if active_tab.get() == Tab::Library { "true" } else { "false" }
-                    tabindex=move || if active_tab.get() == Tab::Library { "0" } else { "-1" }
-                    attr:data-active=move || (active_tab.get() == Tab::Library).then_some("")
-                    class=move || if active_tab.get() == Tab::Library { "tab active" } else { "tab" }
-                    on:click=move |_| active_tab.set(Tab::Library)
-                >
-                    {format!("Full Library ({total_library_count})")}
-                </button>
-            </div>
-
             <main id="main-content" tabindex="-1">
-                <Show when=move || active_tab.get() == Tab::Matcher>
-                    <div
-                        class="tab-panel"
-                        role="tabpanel"
-                        id=Tab::Matcher.panel_id()
-                        aria-labelledby=Tab::Matcher.id()
-                    >
-                        <section class="panel" aria-labelledby="heading-players">
+                <section class="panel" aria-labelledby="heading-players">
                             <div class="panel-header">
                                 <h2 id="heading-players">"1. Who is joining?"</h2>
                                 <div class="player-badge" aria-live="polite" aria-atomic="true">
@@ -301,42 +229,65 @@ pub fn App() -> impl IntoView {
                                     each=move || guests.get()
                                     key=|g| g.clone()
                                     children=move |guest_name| {
-                                        let name_for_remove = guest_name.clone();
-                                        let label = format!("Remove guest {}", guest_name);
+                                        let gname = guest_name.clone();
+                                        let gname_click = guest_name.clone();
+                                        let gname_label = guest_name.clone();
+                                        let is_selected = Memo::new(move |_| attending.get().contains(&gname));
                                         view! {
-                                            <span class="chip guest-chip">
-                                                <span>{guest_name}</span>
-                                                <button
-                                                    type="button"
-                                                    class="guest-remove"
-                                                    aria-label=label
-                                                    on:click=move |_| {
-                                                        guests.update(|list| {
-                                                            list.retain(|g| g != &name_for_remove);
-                                                        });
-                                                    }
-                                                >"×"</button>
-                                            </span>
+                                            <button
+                                                type="button"
+                                                class=move || if is_selected.get() { "chip selected" } else { "chip" }
+                                                style="--chip-color: var(--accent);"
+                                                aria-pressed=move || if is_selected.get() { "true" } else { "false" }
+                                                attr:data-selected=move || is_selected.get().then_some("")
+                                                on:click=move |_| {
+                                                    attending.update(|set| {
+                                                        if !set.remove(&gname_click) {
+                                                            set.insert(gname_click.clone());
+                                                        }
+                                                    });
+                                                }
+                                            >
+                                                {gname_label}
+                                            </button>
                                         }
                                     }
                                 />
+                                <Show
+                                    when=move || show_guest_input.get()
+                                    fallback=move || view! {
+                                        <button
+                                            node_ref=add_guest_trigger_ref
+                                            type="button"
+                                            class="chip chip-add"
+                                            aria-label="Add guest"
+                                            title="Add guest"
+                                            on:click=move |_| show_guest_input.set(true)
+                                        >
+                                            "+"
+                                        </button>
+                                    }
+                                >
+                                    <form class="chip chip-input-wrap" on:submit=add_guest>
+                                        <label class="sr-only" for="guest-name-input">"Guest name"</label>
+                                        <input
+                                            node_ref=guest_input_ref
+                                            id="guest-name-input"
+                                            class="chip-input"
+                                            type="text"
+                                            placeholder="Guest name..."
+                                            prop:value=move || guest_input.get()
+                                            on:input=move |ev| guest_input.set(event_target_value(&ev))
+                                            on:keydown=on_guest_input_keydown
+                                            on:blur=move |_| {
+                                                if guest_input.get_untracked().trim().is_empty() {
+                                                    show_guest_input.set(false);
+                                                }
+                                            }
+                                        />
+                                    </form>
+                                </Show>
                             </div>
-
-                            <form class="guest-form" on:submit=add_guest>
-                                <label class="sr-only" for="guest-name-input">"Guest name"</label>
-                                <input
-                                    id="guest-name-input"
-                                    class="guest-input"
-                                    type="text"
-                                    placeholder="Add guest name..."
-                                    prop:value=move || guest_input.get()
-                                    on:input=move |ev| guest_input.set(event_target_value(&ev))
-                                />
-                                <button
-                                    type="submit"
-                                    class="btn btn-secondary guest-add-btn"
-                                >"+ Add Guest"</button>
-                            </form>
                         </section>
 
                         <section class="panel" aria-labelledby="heading-complexity">
@@ -345,24 +296,24 @@ pub fn App() -> impl IntoView {
                                 <span class="control-label sr-only" id="label-complexity">"Complexity"</span>
                                 <div
                                     class="pill-row"
-                                    role="radiogroup"
+                                    role="group"
                                     aria-labelledby="label-complexity"
-                                    on:keydown=move |ev| {
-                                        let opts = [None, Some(Complexity::Light), Some(Complexity::Medium), Some(Complexity::Heavy)];
-                                        handle_radiogroup_keydown(ev, &opts, complexity_filter);
-                                    }
                                 >
-                                    {[(None, "Any"), (Some(Complexity::Light), "Light"), (Some(Complexity::Medium), "Medium"), (Some(Complexity::Heavy), "Heavy")].into_iter().map(|(val, label)| {
-                                        let is_active = move || complexity_filter.get() == val;
+                                    {[(Complexity::Light, "Light"), (Complexity::Medium, "Medium"), (Complexity::Heavy, "Heavy")].into_iter().map(|(val, label)| {
+                                        let is_active = move || complexity_filter.get().contains(&val);
                                         view! {
                                             <button
                                                 type="button"
-                                                role="radio"
-                                                aria-checked=move || if is_active() { "true" } else { "false" }
-                                                tabindex=move || if is_active() { "0" } else { "-1" }
+                                                aria-pressed=move || if is_active() { "true" } else { "false" }
                                                 attr:data-active=move || is_active().then_some("")
                                                 class=move || if is_active() { "pill active" } else { "pill" }
-                                                on:click=move |_| complexity_filter.set(val)
+                                                on:click=move |_| {
+                                                    complexity_filter.update(|set| {
+                                                        if !set.remove(&val) {
+                                                            set.insert(val);
+                                                        }
+                                                    });
+                                                }
                                             >{label}</button>
                                         }
                                     }).collect_view()}
@@ -410,111 +361,6 @@ pub fn App() -> impl IntoView {
                                 </Show>
                             </Show>
                         </section>
-                    </div>
-                </Show>
-
-                <Show when=move || active_tab.get() == Tab::Library>
-                    <div
-                        class="tab-panel"
-                        role="tabpanel"
-                        id=Tab::Library.panel_id()
-                        aria-labelledby=Tab::Library.id()
-                    >
-                        <section class="panel" aria-label="Filter library">
-                            <div class="library-controls">
-                                <div class="search-wrapper">
-                                    <label class="sr-only" for="library-search">"Search games"</label>
-                                    <input
-                                        id="library-search"
-                                        class="search-input"
-                                        type="search"
-                                        placeholder="Search games..."
-                                        prop:value=move || library_search.get()
-                                        on:input=move |ev| library_search.set(event_target_value(&ev))
-                                    />
-                                    <Show when=move || !library_search.get().is_empty()>
-                                        <button
-                                            type="button"
-                                            class="search-clear"
-                                            aria-label="Clear search"
-                                            on:click=move |_| library_search.set(String::new())
-                                        >"✕"</button>
-                                    </Show>
-                                </div>
-                                <div class="control-group">
-                                    <span class="control-label sr-only" id="label-owner-filter">"Filter by owner"</span>
-                                    <div
-                                        class="pill-row"
-                                        role="radiogroup"
-                                        aria-labelledby="label-owner-filter"
-                                        on:keydown=move |ev| {
-                                            let mut opts: Vec<Option<String>> = vec![None];
-                                            library.with_value(|lib| {
-                                                for f in &lib.friends {
-                                                    opts.push(Some(f.name.clone()));
-                                                }
-                                            });
-                                            handle_radiogroup_keydown(ev, &opts, library_owner_filter);
-                                        }
-                                    >
-                                        <button
-                                            type="button"
-                                            role="radio"
-                                            aria-checked=move || if library_owner_filter.get().is_none() { "true" } else { "false" }
-                                            tabindex=move || if library_owner_filter.get().is_none() { "0" } else { "-1" }
-                                            attr:data-active=move || library_owner_filter.get().is_none().then_some("")
-                                            class=move || if library_owner_filter.get().is_none() { "pill active" } else { "pill" }
-                                            on:click=move |_| library_owner_filter.set(None)
-                                        >"Everyone"</button>
-                                        {friends_for_library.iter().map(|f| {
-                                            let fname = f.name.clone();
-                                            let fname_cmp = f.name.clone();
-                                            let fname_tab = f.name.clone();
-                                            let fname_data = f.name.clone();
-                                            let fname_cls = f.name.clone();
-                                            let fname_label = f.name.clone();
-                                            view! {
-                                                <button
-                                                    type="button"
-                                                    role="radio"
-                                                    aria-checked=move || if library_owner_filter.get().as_deref() == Some(fname_cmp.as_str()) { "true" } else { "false" }
-                                                    tabindex=move || if library_owner_filter.get().as_deref() == Some(fname_tab.as_str()) { "0" } else { "-1" }
-                                                    attr:data-active=move || (library_owner_filter.get().as_deref() == Some(fname_data.as_str())).then_some("")
-                                                    class=move || if library_owner_filter.get().as_deref() == Some(fname_cls.as_str()) { "pill active" } else { "pill" }
-                                                    on:click=move |_| library_owner_filter.set(Some(fname.clone()))
-                                                >{fname_label}</button>
-                                            }
-                                        }).collect_view()}
-                                    </div>
-                                </div>
-                            </div>
-                        </section>
-
-                        <p class="sr-only" aria-live="polite" aria-atomic="true">
-                            {move || format!("Showing {} games", filtered_library_games.get().len())}
-                        </p>
-
-                        <Show
-                            when=move || !filtered_library_games.get().is_empty()
-                            fallback=|| view! {
-                                <div class="empty-state" role="status">
-                                    "No games match your search or owner filter."
-                                </div>
-                            }
-                        >
-                            <div class="card-grid">
-                                <For
-                                    each=move || filtered_library_games.get()
-                                    key=|g| g.title.clone()
-                                    children=move |game| {
-                                        let lib = library.get_value();
-                                        view! { <LibraryGameCard game=game friends=lib.friends /> }
-                                    }
-                                />
-                            </div>
-                        </Show>
-                    </div>
-                </Show>
             </main>
 
             <Show when=move || show_add_modal.get()>
@@ -527,46 +373,10 @@ pub fn App() -> impl IntoView {
     }
 }
 
-fn handle_radiogroup_keydown<T>(ev: KeyboardEvent, options: &[T], signal: RwSignal<T>)
-where
-    T: PartialEq + Clone + Send + Sync + 'static,
-{
-    if options.is_empty() {
-        return;
-    }
-    let current = signal.get_untracked();
-    let idx = options.iter().position(|o| o == &current).unwrap_or(0);
-    let len = options.len();
-
-    let next_idx = match ev.key().as_str() {
-        "ArrowRight" | "ArrowDown" => Some((idx + 1) % len),
-        "ArrowLeft" | "ArrowUp" => Some((idx + len - 1) % len),
-        "Home" => Some(0),
-        "End" => Some(len - 1),
-        _ => None,
-    };
-
-    if let Some(ni) = next_idx {
-        ev.prevent_default();
-        signal.set(options[ni].clone());
-        if let Some(group) = ev
-            .current_target()
-            .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
-        {
-            if let Ok(radios) = group.query_selector_all("[role=\"radio\"]") {
-                if let Some(node) = radios.item(ni as u32) {
-                    if let Ok(el) = node.dyn_into::<web_sys::HtmlElement>() {
-                        let _ = el.focus();
-                    }
-                }
-            }
-        }
-    }
-}
-
 #[component]
 fn MatchedGameCard(matched: MatchedGame) -> impl IntoView {
     let g = matched.game;
+    let players_label = g.players_label();
     let playtime = g.playtime_label();
     let best_str = g
         .players_best
@@ -586,7 +396,7 @@ fn MatchedGameCard(matched: MatchedGame) -> impl IntoView {
             </div>
 
             <div class="meta-row">
-                <span class="tabular">{format!("{}-{} players", g.players[0], g.players[1])}</span>
+                <span class="tabular">{players_label}</span>
                 <span aria-hidden="true">"•"</span>
                 <span class="tabular">{playtime}</span>
                 {(!best_str.is_empty()).then(|| view! {
@@ -616,35 +426,6 @@ fn MatchedGameCard(matched: MatchedGame) -> impl IntoView {
 }
 
 #[component]
-fn LibraryGameCard(game: Game, friends: Vec<Friend>) -> impl IntoView {
-    let playtime = game.playtime_label();
-    view! {
-        <article class="game-card">
-            <div class="card-top">
-                <h3>{game.title}</h3>
-                <span class="complexity-badge">{game.complexity.label()}</span>
-            </div>
-            <div class="meta-row">
-                <span class="tabular">{format!("{}-{} players", game.players[0], game.players[1])}</span>
-                <span aria-hidden="true">"•"</span>
-                <span class="tabular">{playtime}</span>
-            </div>
-            <div class="owners-list">
-                {game.owners.into_iter().map(|owner_name| {
-                    let owner = friends.iter().find(|f| f.name == owner_name);
-                    let color = owner.map(|f| f.color.clone()).unwrap_or_else(|| "#64748b".into());
-                    view! {
-                        <span class="owner-pill" style=format!("--chip-color: {};", color)>
-                            {owner_name}
-                        </span>
-                    }
-                }).collect_view()}
-            </div>
-        </article>
-    }
-}
-
-#[component]
 fn AddGameModal(library: Library, on_close: Callback<()>) -> impl IntoView {
     let default_owner = library
         .friends
@@ -654,8 +435,7 @@ fn AddGameModal(library: Library, on_close: Callback<()>) -> impl IntoView {
 
     let title = RwSignal::new(String::new());
     let owner = RwSignal::new(default_owner);
-    let min_players = RwSignal::new("2".to_string());
-    let max_players = RwSignal::new("4".to_string());
+    let players = RwSignal::new("2-4".to_string());
     let best_players = RwSignal::new("3, 4".to_string());
     let min_playtime = RwSignal::new("30".to_string());
     let max_playtime = RwSignal::new("60".to_string());
@@ -688,8 +468,7 @@ fn AddGameModal(library: Library, on_close: Callback<()>) -> impl IntoView {
 
     let generated_toml = Memo::new(move |_| {
         let t = title.get().trim().to_string();
-        let min_p = min_players.get().trim().parse::<u8>().unwrap_or(2);
-        let max_p = max_players.get().trim().parse::<u8>().unwrap_or(4);
+        let p = players.get().trim().to_string();
         let min_t = min_playtime.get().trim().parse::<u16>().unwrap_or(30);
         let max_t = max_playtime.get().trim().parse::<u16>().unwrap_or(min_t);
         let best_list: Vec<String> = best_players
@@ -700,8 +479,9 @@ fn AddGameModal(library: Library, on_close: Callback<()>) -> impl IntoView {
             .collect();
 
         format!(
-            "[[games]]\ntitle = \"{}\"\nplayers = [{min_p}, {max_p}]\nplayers_best = [{}]\nplaytime = [{min_t}, {max_t}]\ncomplexity = \"{}\"\nowners = [\"{}\"]\n",
+            "[[games]]\ntitle = \"{}\"\nplayers = \"{}\"\nplayers_best = [{}]\nplaytime = [{min_t}, {max_t}]\ncomplexity = \"{}\"\nowners = [\"{}\"]\n",
             escape_toml(&t),
+            escape_toml(&p),
             best_list.join(", "),
             complexity.get(),
             escape_toml(&owner.get()),
@@ -784,25 +564,14 @@ fn AddGameModal(library: Library, on_close: Callback<()>) -> impl IntoView {
                         </select>
                     </label>
 
-                    <label for="game-min-players">
-                        "Min Players"
+                    <label for="game-players">
+                        "Players"
                         <input
-                            id="game-min-players"
-                            type="number"
-                            min="1"
-                            prop:value=move || min_players.get()
-                            on:input=move |ev| min_players.set(event_target_value(&ev))
-                        />
-                    </label>
-
-                    <label for="game-max-players">
-                        "Max Players"
-                        <input
-                            id="game-max-players"
-                            type="number"
-                            min="1"
-                            prop:value=move || max_players.get()
-                            on:input=move |ev| max_players.set(event_target_value(&ev))
+                            id="game-players"
+                            type="text"
+                            placeholder="e.g. 2-6, 2, 4, or 2+"
+                            prop:value=move || players.get()
+                            on:input=move |ev| players.set(event_target_value(&ev))
                         />
                     </label>
 
@@ -938,35 +707,42 @@ fn parse_initial_url(lib: &Library) -> UrlState {
         attending: HashSet::new(),
         guests: Vec::new(),
     };
-    let Some(win) = web_sys::window() else {
-        return state;
-    };
-    let Ok(search) = win.location().search() else {
-        return state;
-    };
-    let query = search.trim_start_matches('?');
-    for pair in query.split('&') {
-        if let Some((k, v)) = pair.split_once('=') {
-            match k {
-                "who" => {
-                    for name in v.split(',') {
-                        if lib.friend_by_name(name).is_some() {
-                            state.attending.insert(name.to_string());
+    let mut has_selection_param = false;
+    if let Some(win) = web_sys::window() {
+        if let Ok(search) = win.location().search() {
+            let query = search.trim_start_matches('?');
+            for pair in query.split('&') {
+                if let Some((k, v)) = pair.split_once('=') {
+                    match k {
+                        "who" => {
+                            has_selection_param = true;
+                            for name in v.split(',') {
+                                if lib.friend_by_name(name).is_some() {
+                                    state.attending.insert(name.to_string());
+                                }
+                            }
                         }
+                        "guests" => {
+                            has_selection_param = true;
+                            for raw in v.split(',') {
+                                let name = raw.trim();
+                                if !name.is_empty()
+                                    && !state.guests.iter().any(|g| g.eq_ignore_ascii_case(name))
+                                {
+                                    state.guests.push(name.to_string());
+                                    state.attending.insert(name.to_string());
+                                }
+                            }
+                        }
+                        _ => {}
                     }
                 }
-                "guests" => {
-                    for raw in v.split(',') {
-                        let name = raw.trim();
-                        if !name.is_empty()
-                            && !state.guests.iter().any(|g| g.eq_ignore_ascii_case(name))
-                        {
-                            state.guests.push(name.to_string());
-                        }
-                    }
-                }
-                _ => {}
             }
+        }
+    }
+    if !has_selection_param {
+        for f in &lib.friends {
+            state.attending.insert(f.name.clone());
         }
     }
     state

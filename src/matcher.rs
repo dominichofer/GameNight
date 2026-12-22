@@ -6,7 +6,7 @@ pub struct GameNightQuery {
     pub attending_ids: HashSet<String>,
     pub extra_guests: u8,
     pub max_playtime_mins: Option<u16>,
-    pub complexity: Option<Complexity>,
+    pub complexities: HashSet<Complexity>,
     pub best_only: bool,
 }
 
@@ -32,7 +32,7 @@ pub fn match_games(library: &Library, query: &GameNightQuery) -> Vec<MatchedGame
     let mut results = Vec::new();
 
     for game in &library.games {
-        if total_players < game.players[0] || total_players > game.players[1] {
+        if !game.players.supports(total_players) {
             continue;
         }
         if let Some(max_time) = query.max_playtime_mins {
@@ -40,10 +40,8 @@ pub fn match_games(library: &Library, query: &GameNightQuery) -> Vec<MatchedGame
                 continue;
             }
         }
-        if let Some(c) = query.complexity {
-            if game.complexity != c {
-                continue;
-            }
+        if !query.complexities.contains(&game.complexity) {
+            continue;
         }
 
         let available_owners: Vec<Friend> = game
@@ -103,7 +101,9 @@ mod tests {
             attending_ids: attending,
             extra_guests: 3,
             max_playtime_mins: Some(90),
-            complexity: None,
+            complexities: [Complexity::Light, Complexity::Medium, Complexity::Heavy]
+                .into_iter()
+                .collect(),
             best_only: false,
         };
 
